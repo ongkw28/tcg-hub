@@ -102,11 +102,51 @@ h1,h2,.gname{font-family:Rubik,system-ui,sans-serif}
  .fan{position:relative;right:auto;top:auto;width:100%;height:300px;transform:none}.fan img{width:150px;top:152px}}
 @media(prefers-reduced-motion:reduce){.game,.fan img{transition:none}}
 .hubmode .wrap{max-width:1240px}
+/* ---------- game page ---------- */
+[hidden]{display:none!important}
+.ghead{border-radius:20px;padding:16px 16px 14px;color:#fff;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;position:relative;overflow:hidden}
+.ghead.g-pk{color:#1b1206}
+.ghead h2{font-size:clamp(26px,5vw,34px);font-weight:900;flex:1 1 auto}
+.ghead .back{background:#ffffff26;border-color:#ffffff40;color:inherit;min-height:38px}
+.g-pk .back{background:#1b120614;border-color:#1b120633}
+.seg{display:flex;background:#0003;border-radius:12px;padding:4px;gap:4px;flex:1 1 100%}
+@media(min-width:700px){.seg{flex:0 0 auto}}
+.seg button{flex:1;border:0;background:none;color:inherit;min-height:40px;border-radius:9px;font-weight:700;white-space:nowrap}
+.seg button[aria-selected=true]{background:#fff;color:#111;box-shadow:0 2px 8px #0003}
+.ghdr{margin:22px 4px 8px;font-size:13px;color:var(--mut);font-weight:700}
+.slist{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.srow{display:flex;align-items:center;gap:14px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;padding:10px 14px;min-height:64px}
+.srow:last-child{border-bottom:0}
+@media(hover:hover){.srow:hover{background:var(--card2)}}
+.srow:active{background:var(--card2)}
+.sico{flex:none;width:44px;height:44px;border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden;font:800 11px/1 Rubik,system-ui,sans-serif;color:#222;text-align:center;padding:4px}
+.sico img{max-width:100%;max-height:100%;object-fit:contain}
+.sico.txt{color:#fff}.g-pkb{background:linear-gradient(140deg,#ffcb2f,#e07a16);color:#1b1206!important}.g-lcb{background:linear-gradient(140deg,#3a2492,#7a4fe0)}.g-opb{background:linear-gradient(140deg,#d7261e,#7a1016)}
+.sinfo{flex:1;display:flex;flex-direction:column;gap:1px}
+.sname{font-weight:700;font-size:15px;line-height:1.25}
+.sen{font-size:13px;color:var(--ink);opacity:.75;font-weight:500}
+.smeta{font-size:12px;color:var(--mut)}
+.sprog{flex:none;width:76px;display:flex;flex-direction:column;align-items:flex-end;gap:5px;font-size:13px}
+.mbar{width:100%;height:6px;background:var(--line);border-radius:4px;overflow:hidden}.mbar i{display:block;height:100%;background:var(--g)}
+/* ---------- set page ---------- */
+.shead{display:flex;gap:14px;align-items:center;margin:16px 0 12px}.shead .sico{width:56px;height:56px}
+.shead h2{font-size:clamp(22px,4vw,30px);font-weight:900}
+.sstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.sstats div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}
+.sstats b{display:block;font-size:18px;font-weight:800;white-space:nowrap}.sstats span{font-size:12px;color:var(--mut)}
+@media(max-width:480px){.sstats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.rars{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.rars span{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:4px 10px;font-size:12px;color:var(--mut)}.rars b{color:var(--ink)}
+.c .tick{position:absolute;top:6px;left:6px;width:26px;height:26px;border-radius:50%;background:#0008;border:2px solid #fff8;color:#000;font-weight:900;display:flex;align-items:center;justify-content:center;font-size:15px;pointer-events:none}
+.c.own .tick{background:var(--g);border-color:#fff}
+.c .w{left:auto;right:40px}
+.c .q{right:auto;left:36px;top:6px}
+.c .more{position:absolute;top:4px;right:4px;width:34px;height:34px;min-height:0;padding:0;border-radius:50%;background:#000a;border:0;color:#fff;font-size:18px;line-height:1}
+.noimg{padding:8px;font-size:12px}
+.sec{display:flex;align-items:center;gap:10px}.sec h3{flex:1}.sec .sico{width:34px;height:34px}
 label{display:block;font-size:13px;font-weight:600;margin:12px 0 4px;color:var(--mut)}
 </style></head><body>
 <div class="wrap">
-  <div class="top"><h1 id="title">TCG Hub</h1><span class="row" style="flex-wrap:nowrap"><button id="lang" aria-label="Switch English / Japanese sets">🇬🇧 English</button><span class="net" id="net">Online</span></span></div>
-  <div class="chips" id="games"></div>
+  <div class="top"><h1 id="title">TCG Hub</h1><span class="net off" id="net" hidden>Offline</span></div>
   <main id="view"></main>
 </div>
 
@@ -114,7 +154,6 @@ label{display:block;font-size:13px;font-weight:600;margin:12px 0 4px;color:var(-
   <button data-p="games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>Home</button>
   <button data-p="missing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Missing</button>
   <button data-p="want"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>Wishlist</button>
-  <button data-p="browse"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>Add sets</button>
   <button data-p="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg>More</button>
 </nav>
 
@@ -122,5 +161,5 @@ label{display:block;font-size:13px;font-weight:600;margin:12px 0 4px;color:var(-
 <div class="toast" id="toast"></div>
 <input type="file" id="file" accept="application/json,.json" hidden>
 
-<script src="app.js?v=12"></script>
+<script src="app.js?v=13"></script>
 </body></html>
