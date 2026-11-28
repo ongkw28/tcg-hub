@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#12131a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="TCG Hub">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>TCG Hub</title>
+<style>
+:root{--bg:#12131a;--card:#1c1e28;--card2:#252836;--ink:#eceef4;--mut:#9a9eab;--line:#2f3242;--pk:#f2c230;--lc:#9b6cff;--op:#ff4a3d;--acc:#3b82f6;--ok:#22c55e;--g:var(--acc)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(70px + env(safe-area-inset-bottom)) env(safe-area-inset-left);overflow-x:hidden}
+h1,h2,h3{margin:0;line-height:1.15}
+h1{font-size:24px;font-weight:800}h2{font-size:20px}h3{font-size:16px}
+.wrap{max-width:1200px;margin:0 auto;padding:14px 14px 30px}
+button,input,select{font:inherit;color:inherit}
+button{min-height:42px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button:disabled{opacity:.5}
+input,select{min-height:42px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:16px;width:100%}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.net{font-size:12px;padding:4px 10px;border-radius:20px;background:var(--card2);color:var(--mut)}
+.net.off{background:#4a1d1d;color:#ffb4b4}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:12px;scrollbar-width:none}
+.chips button{flex:none;border-radius:20px}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:16px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.stat b{display:block;font-size:24px;font-weight:800}.stat span{font-size:12px;color:var(--mut)}
+.sets{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.set{display:flex;gap:12px;align-items:center;text-align:left;background:var(--card);border:1px solid var(--line);border-left:6px solid var(--g);border-radius:14px;padding:12px;min-height:84px;width:100%}
+.set img{width:64px;height:40px;object-fit:contain;flex:none}
+.set .t{flex:1;display:flex;flex-direction:column;gap:6px}
+.set small,.hint{color:var(--mut);font-size:13px;font-weight:500}
+.bar{height:8px;border-radius:6px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--g)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>input,.row>select{flex:1 1 150px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;margin-top:12px}
+@media(min-width:700px){.grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}}
+.c{position:relative;background:var(--card);border-radius:10px;overflow:hidden;border:2px solid transparent;display:flex;flex-direction:column}
+.c.own{border-color:var(--g)}
+.c .im{aspect-ratio:63/88;background:var(--card2);display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:12px;text-align:center;padding:0;border:0;border-radius:0;width:100%;min-height:0}
+.c img{width:100%;height:100%;object-fit:cover;display:block}
+.c:not(.own) img{filter:grayscale(.85) brightness(.55)}
+.c .meta{padding:6px 7px 7px;font-size:12px;display:flex;flex-direction:column;gap:2px}
+.c .nm{font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c .sub{color:var(--mut);display:flex;justify-content:space-between;gap:4px}
+.c .q{position:absolute;top:6px;right:6px;background:var(--g);color:#000;font-weight:800;border-radius:20px;min-width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-size:13px;padding:0 6px}
+.c .w{position:absolute;top:6px;left:6px;font-size:18px;text-shadow:0 1px 3px #000}
+.empty{padding:36px 18px;text-align:center;color:var(--mut);background:var(--card);border-radius:14px;border:1px dashed var(--line)}
+nav.tab{position:fixed;left:0;right:0;bottom:0;display:flex;background:#0d0e14ee;backdrop-filter:blur(10px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav.tab button{flex:1;border:0;background:none;border-radius:0;min-height:58px;font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--mut)}
+nav.tab button svg{width:22px;height:22px}
+nav.tab button[aria-current=true]{color:var(--ink)}
+.sheet{position:fixed;inset:0;background:#000a;display:none;align-items:flex-end;justify-content:center;z-index:10}
+.sheet.on{display:flex}
+.sheet .in{background:var(--card);width:min(560px,100%);max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+@media(min-width:700px){.sheet{align-items:center}.sheet .in{border-radius:18px}}
+.detail{display:grid;grid-template-columns:150px 1fr;gap:14px}
+.detail img{width:100%;border-radius:10px}
+@media(max-width:420px){.detail{grid-template-columns:1fr}.detail img{max-width:260px;margin:0 auto}}
+.qty{display:flex;align-items:center;gap:10px;margin:10px 0}.qty button{width:48px;height:48px;font-size:22px;padding:0}.qty b{font-size:24px;min-width:32px;text-align:center}
+.prog{font-size:13px;color:var(--mut);margin-top:8px}
+.sec{margin:20px 0 8px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.toast{position:fixed;left:50%;bottom:calc(80px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;font-size:14px;display:none;z-index:20}
+label{display:block;font-size:13px;font-weight:600;margin:12px 0 4px;color:var(--mut)}
+</style></head><body>
+<div class="wrap">
+  <div class="top"><h1 id="title">TCG Hub</h1><span class="net" id="net">Online</span></div>
+  <div class="chips" id="games"></div>
+  <main id="view"></main>
+</div>
+
+<nav class="tab" id="tabs">
+  <button data-p="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>My sets</button>
+  <button data-p="missing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Missing</button>
+  <button data-p="want"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>Wishlist</button>
+  <button data-p="browse"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>Add sets</button>
+  <button data-p="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg>More</button>
+</nav>
+
+<div class="sheet" id="sheet"><div class="in" id="sheetIn"></div></div>
+<div class="toast" id="toast"></div>
+<input type="file" id="file" accept="application/json,.json" hidden>
+
+<script src="app.js"></script>
+</body></html>
