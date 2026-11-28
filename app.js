@@ -50,7 +50,12 @@ const GAMES = {
     },
     async cards(id) {
       const s = await getJSON(`https://api.tcgdex.net/v2/en/sets/${encodeURIComponent(id)}`);
-      return (s.cards || []).map(c => ({ id: c.id, n: c.localId, name: c.name, r: '', img: c.image ? c.image + '/low.webp' : '', imgL: c.image ? c.image + '/high.webp' : '', price: 0 }));
+      // brand-new sets may lack TCGdex images: fall back to the pokemontcg.io image CDN (me06 -> me6, sv03.5 -> sv3pt5)
+      const alt = String(id).replace(/^([a-z]+)0(\d)/i, '$1$2').replace('.5', 'pt5');
+      return (s.cards || []).map(c => {
+        const n = parseInt(c.localId, 10), fb = isNaN(n) ? '' : `https://images.pokemontcg.io/${alt}/${n}`;
+        return { id: c.id, n: c.localId, name: c.name, r: '', img: c.image ? c.image + '/low.webp' : (fb && fb + '.png'), imgL: c.image ? c.image + '/high.webp' : (fb && fb + '_hires.png'), price: 0 };
+      });
     },
     // fills in rarity + price card by card (runs in the background, then cached)
     async enrich(c) {
