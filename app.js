@@ -119,7 +119,7 @@ const GAMES = {
       details.forEach((d, i) => {
         if (!d) return;
         const group = lang === 'ja' ? (({ SV: 'Scarlet & Violet', S: 'Sword & Shield', SM: 'Sun & Moon', M: 'Mega Evolution', XY: 'XY', XYb: 'XY BREAK', BW: 'Black & White' })[d.id] || d.name) : d.name;
-        (d.sets || []).forEach((s, j) => out.push({ id: s.id, name: s.name, en: lang === 'ja' ? jpEnglish(s) : '', code: s.id.toUpperCase(),
+        (d.sets || []).filter(s => !(lang === 'ja' && /^CS/i.test(s.id))).forEach((s, j) => out.push({ id: s.id, name: s.name, en: lang === 'ja' ? jpEnglish(s) : '', code: s.id.toUpperCase(),
           total: s.cardCount && (s.cardCount.official || s.cardCount.total), all: s.cardCount && s.cardCount.total,
           icon: s.symbol ? s.symbol + '.png' : '', logo: s.logo ? s.logo + '.png' : '', group, order: i * 1000 + j }));
       });
