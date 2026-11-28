@@ -35,33 +35,77 @@ const idb = (() => {
   return { get: k => tx('readonly', s => s.get(k)), set: (k, v) => tx('readwrite', s => s.put(v, k)), del: k => tx('readwrite', s => s.delete(k)) };
 })();
 
-/* ---------- English names for Japanese Pokémon sets (Sun & Moon era onward) ---------- */
-const JPEN = {
-  // Mega era
-  M1L: 'Mega Brave', M1S: 'Mega Symphonia', M2: 'Inferno X', M2A: 'MEGA Dream ex',
-  // Scarlet & Violet
-  SV1S: 'Scarlet ex', SV1V: 'Violet ex', SV1A: 'Triplet Beat', SV2P: 'Snow Hazard', SV2D: 'Clay Burst', SV2A: 'Pokémon Card 151',
-  SV3: 'Ruler of the Black Flame', SV3A: 'Raging Surf', SV4K: 'Ancient Roar', SV4M: 'Future Flash', SV4A: 'Shiny Treasure ex',
-  SV5K: 'Wild Force', SV5M: 'Cyber Judge', SV5A: 'Crimson Haze', SV6: 'Mask of Change', SV6A: 'Night Wanderer',
-  SV7: 'Stellar Miracle', SV7A: 'Paradise Dragona', SV8: 'Super Electric Breaker', SV8A: 'Terastal Festival ex',
-  SV9: 'Battle Partners', SV9A: 'Heat Wave Arena', SV10: 'Glory of Team Rocket', SV11B: 'Black Bolt', SV11W: 'White Flare',
-  'SV-P': 'Scarlet & Violet Promos',
-  // Sword & Shield
-  S1W: 'Sword', S1H: 'Shield', S1A: 'VMAX Rising', S2: 'Rebellion Crash', S2A: 'Explosive Walker', S3: 'Infinity Zone',
-  S3A: 'Legendary Heartbeat', S4: 'Amazing Volt Tackle', S4A: 'Shiny Star V', S5I: 'Single Strike Master', S5R: 'Rapid Strike Master',
-  S5A: 'Peerless Fighters', S6H: 'Silver Lance', S6K: 'Jet-Black Spirit', S6A: 'Eevee Heroes', S7D: 'Skyscraping Perfection',
-  S7R: 'Blue Sky Stream', S8: 'Fusion Arts', S8A: '25th Anniversary Collection', S8B: 'VMAX Climax', S9: 'Star Birth',
-  S9A: 'Battle Region', S10D: 'Time Gazer', S10P: 'Space Juggler', S10A: 'Dark Phantasma', S10B: 'Pokémon GO', S11: 'Lost Abyss',
-  S11A: 'Incandescent Arcana', S12: 'Paradigm Trigger', S12A: 'VSTAR Universe', 'S-P': 'Sword & Shield Promos',
+/* ---------- English names for Japanese Pokémon sets ----------
+   Official English names where one exists, otherwise the common English translation (Bulbapedia).
+   Looked up by Japanese set name first (TCGdex reuses some ids), then by set id. */
+const JPEN_NAME = {
+  // Original / Neo / VS / web / e
+  '拡張パック': 'Expansion Pack', 'ポケモンジャングル': 'Pokémon Jungle', '化石の秘密': 'Mystery of the Fossils', 'ロケット団': 'Rocket Gang',
+  'リーダーズスタジアム': "Leaders' Stadium", '闇からの挑戦': 'Challenge from the Darkness',
+  '金、銀、新世界へ...': 'Gold, Silver, to a New World...', '遺跡をこえて...': 'Crossing the Ruins...', 'めざめる伝説': 'Awakening Legends',
+  '闇、そして光へ...': 'Darkness, and to Light...', 'ポケモンカード★VS': 'Pokémon Card ★VS', 'ポケモンカード★web': 'Pokémon Card ★web',
+  '基本拡張パック': 'Base Expansion Pack', '地図にない町': 'The Town on No Map', '海からの風': 'Wind from the Sea', '裂けた大地': 'Split Earth', '神秘なる山': 'Mysterious Mountains',
+  // ADV / PCG
+  '砂漠のきせき': 'Miracle of the Desert', '天空の覇者': 'Rulers of the Heavens', '強化拡張パックex1マグマVSアクア ふたつの野望': 'Magma VS Aqua: Two Ambitions',
+  'とかれた封印': 'Undone Seal', '伝説の飛翔': 'Flight of Legends', '蒼空の激突': 'Clash of the Blue Sky', 'ロケット団の逆襲': 'Rocket Gang Strikes Back',
+  '金の空、銀の海': 'Golden Sky, Silvery Ocean', 'まぼろしの森': 'Mirage Forest', 'ホロンの研究塔': 'Holon Research Tower', 'ホロンの幻影': 'Holon Phantom',
+  'きせきの結晶': 'Miracle Crystal', 'さいはての攻防': 'Offense and Defense of the Furthest Ends', 'ワールドチャンピオンズパック': 'World Champions Pack',
+  // LEGEND
+  'ソウルシルバーコレクション': 'SoulSilver Collection', 'ハートゴールドコレクション': 'HeartGold Collection', 'よみがえる伝説': 'Reviving Legends',
+  '強化パック ロストリンク': 'Lost Link', '頂上大激突': 'Clash at the Summit',
+  // Black & White
+  'ブラックコレクション': 'Black Collection', 'ホワイトコレクション': 'White Collection', 'レッドコレクション': 'Red Collection', 'ヘイルブリザード': 'Hail Blizzard',
+  'サイコドライブ': 'Psycho Drive', 'ダークラッシュ': 'Dark Rush', 'ドラゴンセレクション': 'Dragon Selection', 'リューノブレード': 'Dragon Blade',
+  'リューズブラスト': 'Dragon Blast', 'フリーズボルト': 'Freeze Bolt', 'コールドフレア': 'Cold Flare', 'プラズマゲイル': 'Plasma Gale',
+  'ライデンナックル': 'Thunder Knuckle', 'ラセンフォース': 'Spiral Force', 'シャイニーコレクション': 'Shiny Collection', 'メガロキャノン': 'Megalo Cannon',
+  'EXバトルブースト': 'EX Battle Boost',
+  // XY
+  'コレクションX': 'Collection X', 'コレクションY': 'Collection Y', 'ワイルドブレイズ': 'Wild Blaze', 'ファントムゲート': 'Phantom Gate', 'ライジングフィスト': 'Rising Fist',
+  'タイダルストーム': 'Tidal Storm', 'ガイアボルケーノ': 'Gaia Volcano', 'マグマ団VSアクア団 ダブルクライシス': 'Double Crisis', 'エメラルドブレイク': 'Emerald Break',
+  'バンデットリング': 'Bandit Ring', '伝説キラコレクション': 'Legendary Shine Collection', '青い衝撃': 'Blue Shock', '赤い閃光': 'Red Flash',
+  '破天の怒り': 'Rage of the Broken Heavens', 'ポケキュンコレクション': 'PokéKyun Collection', 'めざめる超王': 'Awakening Psychic King',
+  'プレミアムチャンピオンパック EX×M×BREAK': 'Premium Champion Pack', '冷酷の反逆者': 'Cruel Traitor', '爆熱の闘士': 'Fever-Burst Fighter',
+  'ポケットモンスターカードゲーム 拡張パック 20th Anniversary': '20th Anniversary',
   // Sun & Moon
-  SM1S: 'Collection Sun', SM1M: 'Collection Moon', 'SM1+': 'Sun & Moon Strengthening Expansion', SM2K: 'Islands Await You',
-  SM2L: 'Alolan Moonlight', 'SM2+': 'Facing a New Trial', SM3H: 'To Have Seen the Battle Rainbow', SM3N: 'Darkness that Consumes Light',
-  'SM3+': 'Shining Legends', SM4A: 'Ultradimensional Beasts', SM4S: 'Awakened Heroes', 'SM4+': 'GX Battle Boost', SM5S: 'Ultra Sun',
-  SM5M: 'Ultra Moon', 'SM5+': 'Ultra Force', SM6: 'Forbidden Light', SM6A: 'Dragon Storm', SM6B: 'Champion Road',
-  SM7: 'Sky-Splitting Charisma', SM7A: 'Thunderclap Spark', SM7B: 'Fairy Rise', SM8: 'Super-Burst Impact', SM8A: 'Dark Order',
-  SM8B: 'GX Ultra Shiny', SM9: 'Tag Bolt', SM9A: 'Night Unison', SM9B: 'Full Metal Wall', SM10: 'Double Blaze', SM10A: 'GG End',
-  SM10B: 'Sky Legends', SM11: 'Miracle Twin', SM11A: 'Remix Bout', SM11B: 'Dream League', SM12: 'Alter Genesis', SM12A: 'Tag All Stars'
+  'ピカチュウと新しい仲間たち': "Pikachu's New Friends", 'コレクションサン': 'Collection Sun', 'コレクションムーン': 'Collection Moon',
+  'サン＆ムーン': 'Sun & Moon Strengthening Expansion', 'キミを待つ島々': 'Islands Await You', 'アローラの月光': 'Alolan Moonlight',
+  '新たなる試練の向こう': 'Facing a New Trial', '闘う虹を見たか': 'To Have Seen the Battle Rainbow', '光を喰らう闇': 'Darkness that Consumes Light',
+  'ひかる伝説': 'Shining Legends', '覚醒の勇者': 'Awakened Heroes', '超次元の暴獣': 'Ultradimensional Beasts', 'GXバトルブースト': 'GX Battle Boost',
+  'ウルトラサン': 'Ultra Sun', 'ウルトラムーン': 'Ultra Moon', 'ウルトラフォース': 'Ultra Force', '禁断の光': 'Forbidden Light', 'ドラゴンストーム': 'Dragon Storm',
+  'チャンピオンロード': 'Champion Road', '裂空のカリスマ': 'Sky-Splitting Charisma', 'フェアリーライズ': 'Fairy Rise', '迅雷スパーク': 'Thunderclap Spark',
+  '超爆インパクト': 'Super-Burst Impact', 'ダークオーダー': 'Dark Order', 'GXウルトラシャイニー': 'GX Ultra Shiny', 'タッグボルト': 'Tag Bolt',
+  'ナイトユニゾン': 'Night Unison', 'フルメタルウォール': 'Full Metal Wall', 'ダブルブレイズ': 'Double Blaze', 'ジージーエンド': 'GG End',
+  '名探偵ピカチュウ': 'Detective Pikachu', 'スカイレジェンド': 'Sky Legends', 'ミラクルツイン': 'Miracle Twin', 'リミックスバウト': 'Remix Bout',
+  'ドリームリーグ': 'Dream League', 'オルタージェネシス': 'Alter Genesis', 'TAG TEAM GX タッグオールスターズ': 'Tag All Stars',
+  // Sword & Shield
+  'ソード': 'Sword', 'シールド': 'Shield', 'VMAXライジング': 'VMAX Rising', '反逆クラッシュ': 'Rebellion Crash', 'ムゲンゾーン': 'Infinity Zone',
+  '伝説の鼓動': 'Legendary Heartbeat', '仰天のボルテッカー': 'Amazing Volt Tackle', 'シャイニースターV': 'Shiny Star V', '一撃マスター': 'Single Strike Master',
+  '連撃マスター': 'Rapid Strike Master', '双璧のファイター': 'Peerless Fighters', '白銀のランス': 'Silver Lance', '漆黒のガイスト': 'Jet-Black Spirit',
+  'イーブイヒーローズ': 'Eevee Heroes', '摩天パーフェクト': 'Skyscraping Perfection', '蒼空ストリーム': 'Blue Sky Stream', 'フュージョンアーツ': 'Fusion Arts',
+  '25th アニバーサリーコレクション': '25th Anniversary Collection', 'VMAXクライマックス': 'VMAX Climax', 'スターバース': 'Star Birth',
+  'バトルリージョン': 'Battle Region', 'タイムゲイザー': 'Time Gazer', 'スペースジャグラー': 'Space Juggler', 'ダークファンタズマ': 'Dark Phantasma',
+  'Pokémon GO': 'Pokémon GO', 'ロストアビス': 'Lost Abyss', '白熱のアルカナ': 'Incandescent Arcana', 'パラダイムトリガー': 'Paradigm Trigger',
+  'VSTARユニバース': 'VSTAR Universe', '爆炎ウォーカー': 'Explosive Walker',
+  // Scarlet & Violet
+  'スカーレットex': 'Scarlet ex', 'バイオレットex': 'Violet ex', 'トリプレットビート': 'Triplet Beat', 'スノーハザード': 'Snow Hazard', 'クレイバースト': 'Clay Burst',
+  'ポケモンカード151': 'Pokémon Card 151', '黒炎の支配者': 'Ruler of the Black Flame', 'レイジングサーフ': 'Raging Surf', '古代の咆哮': 'Ancient Roar',
+  '未来の一閃': 'Future Flash', 'シャイニートレジャーex': 'Shiny Treasure ex', 'ワイルドフォース': 'Wild Force', 'サイバージャッジ': 'Cyber Judge',
+  'クリムゾンヘイズ': 'Crimson Haze', '変幻の仮面': 'Mask of Change', 'ナイトワンダラー': 'Night Wanderer', 'ステラミラクル': 'Stellar Miracle',
+  '楽園ドラゴーナ': 'Paradise Dragona', '超電ブレイカー': 'Super Electric Breaker', 'テラスタルフェスex': 'Terastal Festival ex',
+  'バトルパートナーズ': 'Battle Partners', '熱風のアリーナ': 'Heat Wave Arena', 'ロケット団の栄光': 'Glory of Team Rocket',
+  'ブラックボルト': 'Black Bolt', 'ホワイトフレア': 'White Flare', 'スカーレット&バイオレット プロモカード': 'Scarlet & Violet Promos',
+  'デッキビルドBOX ステラミラクル': 'Deck Build Box Stellar Miracle', 'スターターセット テラスタイプ：ステラ ニンフィアex': 'Starter Set Stellar Tera Type Sylveon ex',
+  'スターターセット テラスタイプ：ステラ ソウブレイズex': 'Starter Set Stellar Tera Type Ceruledge ex',
+  'ポケモンワールドチャンピオンシップス2023横浜 記念デッキ「ピカチュウ」': 'World Championships 2023 Yokohama Deck: Pikachu',
+  // Mega
+  'メガブレイブ': 'Mega Brave', 'メガシンフォニア': 'Mega Symphonia', 'インフェルノX': 'Inferno X', 'MEGAドリームex': 'MEGA Dream ex',
+  'ムニキスゼロ': 'Nihil Zero', 'ニンジャスピナー': 'Ninja Spinner', 'アビスアイ': 'Abyss Eye', 'ストームエメラルダ': 'Storm Emeralda',
+  '30th CELEBRATION': '30th Celebration', 'スタートデッキ100 バトルコレクション': 'Start Deck 100 Battle Collection', 'メガ プロモカード': 'Mega Promos',
+  '30th CELEBRATION プレミアムデッキセット エーフィ・ブラッキー': '30th Celebration Premium Deck Set: Espeon & Umbreon'
 };
+// by set id, where TCGdex's Japanese name is wrong or ambiguous
+const JPEN_ID = { ADV1: 'Expansion Pack (ADV)', CP5: 'Mythical & Legendary Dream Shine Collection', CP6: '20th Anniversary' };
+const jpEnglish = s => { const id = String(s.id).toUpperCase(); if (/^CS/.test(id)) return ''; return JPEN_ID[id] || JPEN_NAME[s.name] || ''; };
 
 /* ---------- game adapters ---------- */
 const GAMES = {
@@ -75,7 +119,7 @@ const GAMES = {
       details.forEach((d, i) => {
         if (!d) return;
         const group = lang === 'ja' ? (({ SV: 'Scarlet & Violet', S: 'Sword & Shield', SM: 'Sun & Moon', M: 'Mega Evolution', XY: 'XY', XYb: 'XY BREAK', BW: 'Black & White' })[d.id] || d.name) : d.name;
-        (d.sets || []).forEach((s, j) => out.push({ id: s.id, name: s.name, en: lang === 'ja' ? (JPEN[String(s.id).toUpperCase()] || '') : '', code: s.id.toUpperCase(),
+        (d.sets || []).forEach((s, j) => out.push({ id: s.id, name: s.name, en: lang === 'ja' ? jpEnglish(s) : '', code: s.id.toUpperCase(),
           total: s.cardCount && (s.cardCount.official || s.cardCount.total), all: s.cardCount && s.cardCount.total,
           icon: s.symbol ? s.symbol + '.png' : '', logo: s.logo ? s.logo + '.png' : '', group, order: i * 1000 + j }));
       });
