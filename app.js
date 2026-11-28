@@ -1,5 +1,5 @@
 /* TCG Hub — Pokémon · Lorcana · One Piece collection tracker
-   Data: pokemontcg.io (Pokémon), api.lorcast.com (Lorcana), optcgapi.com (One Piece)
+   Data: api.tcgdex.net (Pokémon), api.lorcast.com (Lorcana), optcgapi.com (One Piece)
    Your collection lives on this device (localStorage + IndexedDB). Use More → Export to back it up. */
 (() => {
 'use strict';
@@ -12,10 +12,17 @@ const money = v => '$' + (v || 0).toFixed(2);
 const numKey = n => { const m = String(n).match(/\d+/); return m ? +m[0] : 99999; };
 const toast = msg => { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', 2200); };
 
-async function getJSON(url, headers) {
-  const r = await fetch(url, { headers: headers || {} });
-  if (!r.ok) throw new Error('HTTP ' + r.status + ' from ' + new URL(url).host);
-  return r.json();
+async function getJSON(url, headers, tries = 3) {
+  for (let i = 0; ; i++) {
+    try {
+      const r = await fetch(url, { headers: headers || {} });
+      if (!r.ok) throw new Error('HTTP ' + r.status + ' from ' + new URL(url).host);
+      return await r.json();
+    } catch (e) {
+      if (i >= tries - 1) throw e;
+      await new Promise(res => setTimeout(res, 800 * (i + 1)));
+    }
+  }
 }
 
 /* ---------- tiny IndexedDB key/value store for card lists ---------- */
@@ -34,23 +41,24 @@ const idb = (() => {
 const GAMES = {
   pk: {
     name: 'Pokémon', color: 'var(--pk)',
-    hdr: () => S.settings.ptcgKey ? { 'X-Api-Key': S.settings.ptcgKey } : {},
+    // Data from TCGdex (api.tcgdex.net): fast, free, includes TCGplayer USD prices.
     async sets() {
-      const j = await getJSON('https://api.pokemontcg.io/v2/sets?orderBy=-releaseDate&pageSize=250', this.hdr());
-      return j.data.map(s => ({ id: s.id, name: s.name, code: s.ptcgoCode || s.id.toUpperCase(), series: s.series, total: s.printedTotal, all: s.total, logo: s.images && s.images.logo, release: s.releaseDate }));
+      const j = await getJSON('https://api.tcgdex.net/v2/en/sets');
+      return j.filter(s => !/^(A\d|B\d|P-A|P-B)/i.test(s.id))   // skip TCG Pocket (digital) sets
+        .reverse()
+        .map(s => ({ id: s.id, name: s.name, code: s.id.toUpperCase(), total: s.cardCount && s.cardCount.official, all: s.cardCount && s.cardCount.total, logo: s.logo ? s.logo + '.png' : '' }));
     },
     async cards(id) {
-      let page = 1, out = [], total = Infinity;
-      while (out.length < total) {
-        const j = await getJSON(`https://api.pokemontcg.io/v2/cards?q=set.id:${encodeURIComponent(id)}&pageSize=250&page=${page}&select=id,number,name,rarity,images,tcgplayer`, this.hdr());
-        total = j.totalCount; out = out.concat(j.data); page++;
-        if (!j.data.length) break;
-      }
-      return out.map(c => {
-        const p = c.tcgplayer && c.tcgplayer.prices || {};
-        const v = p.normal || p.holofoil || p.reverseHolofoil || p['1stEditionHolofoil'] || Object.values(p)[0] || {};
-        return { id: c.id, n: c.number, name: c.name, r: c.rarity || '', img: c.images && c.images.small, imgL: c.images && c.images.large, price: v.market || v.mid || 0 };
-      });
+      const s = await getJSON(`https://api.tcgdex.net/v2/en/sets/${encodeURIComponent(id)}`);
+      return (s.cards || []).map(c => ({ id: c.id, n: c.localId, name: c.name, r: '', img: c.image ? c.image + '/low.webp' : '', imgL: c.image ? c.image + '/high.webp' : '', price: 0 }));
+    },
+    // fills in rarity + price card by card (runs in the background, then cached)
+    async enrich(c) {
+      const d = await getJSON(`https://api.tcgdex.net/v2/en/cards/${encodeURIComponent(c.id)}`, null, 2);
+      c.r = d.rarity || '';
+      const tp = d.pricing && d.pricing.tcgplayer || {};
+      const v = tp.normal || tp.holofoil || tp['reverse-holofoil'] || tp['1st-edition-holofoil'] || Object.values(tp).find(x => x && typeof x === 'object') || {};
+      c.price = v.marketPrice || v.midPrice || 0;
     }
   },
   lc: {
@@ -77,7 +85,8 @@ const GAMES = {
       ]);
       const a = (sets || []).map(s => ({ id: s.set_id || s.id, name: s.set_name || s.name, code: s.set_id || s.id, kind: 'set' }));
       const b = (decks || []).map(s => ({ id: s.structure_deck_id || s.deck_id || s.st_id || s.id, name: s.structure_deck_name || s.deck_name || s.name, code: s.structure_deck_id || s.deck_id || s.st_id || s.id, kind: 'deck' })).filter(s => s.id);
-      return a.concat(b).filter(s => s.id).sort((x, y) => String(y.code).localeCompare(String(x.code), undefined, { numeric: true }));
+      const desc = (x, y) => String(y.code).localeCompare(String(x.code), undefined, { numeric: true });
+      return a.filter(s => s.id).sort(desc).concat(b.sort(desc));
     },
     async cards(id, set) {
       const url = set && set.kind === 'deck' ? `https://optcgapi.com/api/decks/${encodeURIComponent(id)}/` : `https://optcgapi.com/api/sets/${encodeURIComponent(id)}/`;
@@ -106,12 +115,25 @@ const qty = (s, c) => S.own[ck(s, c)] || 0;
 async function loadCards(set, force) {
   const k = sk(set);
   if (!force && cardsCache[k]) return cardsCache[k];
-  if (!force) { const c = await idb.get('cards:' + k).catch(() => null); if (c) { cardsCache[k] = c; return c; } }
+  if (!force) { const c = await idb.get('cards:' + k).catch(() => null); if (c) { cardsCache[k] = c; if (GAMES[set.game].enrich && c.length && !c.some(x => x.r)) enrichSet(set, c); return c; } }
   const cards = await GAMES[set.game].cards(set.id, set);
   cards.sort((a, b) => numKey(a.n) - numKey(b.n) || String(a.n).localeCompare(String(b.n)));
   cardsCache[k] = cards; set.count = cards.length; set.updated = Date.now();
   await idb.set('cards:' + k, cards).catch(() => {}); save();
+  if (GAMES[set.game].enrich) enrichSet(set, cards);
   return cards;
+}
+
+const enriching = {};
+async function enrichSet(set, cards) {
+  const k = sk(set); if (enriching[k]) return; enriching[k] = 1;
+  const todo = cards.slice(); let done = 0, last = Date.now();
+  const work = async () => { while (todo.length) { const c = todo.shift(); try { await GAMES[set.game].enrich(c); } catch (e) {} done++;
+    if (Date.now() - last > 1500) { last = Date.now(); const p = $('enrich'); if (p) p.textContent = `Loading rarities & prices… ${done}/${cards.length}`; } } };
+  await Promise.all(Array.from({ length: 8 }, work));
+  await idb.set('cards:' + k, cards).catch(() => {});
+  delete enriching[k];
+  if (ui.page === 'set' && ui.set === k) renderSet(); else if (ui.page === 'home') renderHome();
 }
 
 function statFor(set) {
@@ -197,7 +219,7 @@ async function renderSet() {
       <span class="row"><button id="offline">Save offline</button><button id="refresh">Refresh prices</button></span></div>
     <p class="hint" style="margin:12px 0 6px">${g.name} · ${esc(set.code || '')} · <b style="color:var(--ink)">${x.o}/${x.t}</b> owned (${x.p}%) · ${x.t - x.o} missing · value ${money(x.v)} · to finish ${money(x.mv)}</p>
     <div class="bar" style="height:12px"><i style="width:${x.p}%"></i></div>
-    ${byR ? `<p class="hint">${byR}</p>` : ''}
+    ${byR ? `<p class="hint">${byR}</p>` : ''}${enriching[sk(set)] ? '<p class="hint" id="enrich">Loading rarities & prices…</p>' : ''}
     <div class="row" style="margin-top:10px">
       <input id="q" type="search" placeholder="Search name or number" value="${esc(ui.q)}" aria-label="Search">
       <select id="flt" aria-label="Filter">${[['all', 'All'], ['missing', 'Missing'], ['owned', 'Owned'], ['want', 'Wishlist']].map(([k, n]) => `<option value="${k}"${ui.filter === k ? ' selected' : ''}>${n}</option>`).join('')}</select>
@@ -260,9 +282,7 @@ function renderSettings() {
     <div class="row"><button id="offAll">Save all tracked sets offline</button></div><p class="prog" id="prog"></p>
     <h2 style="margin-top:24px">Prices</h2><p class="hint">Prices are TCGplayer market prices (USD) from each database, refreshed when you tap Refresh in a set.</p>
     <div class="row"><button id="refAll">Refresh all prices</button></div>
-    <h2 style="margin-top:24px">Pokémon API key (optional)</h2><p class="hint">Free from dev.pokemontcg.io. Only needed if Pokémon sets load slowly or hit a limit.</p>
-    <div class="row"><input id="key" value="${esc(S.settings.ptcgKey)}" placeholder="Paste key" autocomplete="off"><button id="saveKey">Save</button></div>
-    <p class="hint" style="margin-top:28px">Card data: pokemontcg.io · Lorcast · OPTCG API. Not affiliated with The Pokémon Company, Disney/Ravensburger or Bandai.</p>`;
+    <p class="hint" style="margin-top:28px">Card data: TCGdex · Lorcast · OPTCG API. Not affiliated with The Pokémon Company, Disney/Ravensburger or Bandai.</p>`;
 }
 
 /* ---------- card detail sheet ---------- */

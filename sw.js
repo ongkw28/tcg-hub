@@ -1,7 +1,7 @@
 // TCG Hub service worker: app works offline, API data network-first, images cache-first.
-const SHELL = 'tcghub-shell-v1', API = 'tcghub-api-v1', IMG = 'tcghub-img-v1';
+const SHELL = 'tcghub-shell-v2', API = 'tcghub-api-v1', IMG = 'tcghub-img-v1';
 const FILES = ['./', 'index.html', 'app.js', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png'];
-const API_HOSTS = ['api.pokemontcg.io', 'api.lorcast.com', 'optcgapi.com'];
+const API_HOSTS = ['api.tcgdex.net', 'api.lorcast.com', 'optcgapi.com'];
 
 self.addEventListener('install', e => { e.waitUntil(caches.open(SHELL).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {

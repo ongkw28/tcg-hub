@@ -22,5 +22,5 @@ On Wi-Fi, open **More → Save all tracked sets offline**. Card lists and pictur
 
 ## Good to know
 - Your collection is saved **on each device**. Use **More → Export backup** regularly, and **Import** it to move to another phone or computer.
-- Prices are TCGplayer market prices in USD. Tap **Refresh prices** to update them.
+- Prices are TCGplayer market prices in USD (Pokémon data from TCGdex). The first time you open a Pokémon set, rarities and prices fill in over ~20 seconds. Tap **Refresh prices** to update them.
 - **Quick add** in a set lets you tap cards to add copies fast, which is handy when sorting a new booster box.
