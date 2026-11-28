@@ -1,5 +1,5 @@
 // TCG Hub service worker: app works offline, API data network-first, images cache-first.
-const SHELL = 'tcghub-shell-v2', API = 'tcghub-api-v1', IMG = 'tcghub-img-v1';
+const SHELL = 'tcghub-shell-v3', API = 'tcghub-api-v1', IMG = 'tcghub-img-v1';
 const FILES = ['./', 'index.html', 'app.js', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 const API_HOSTS = ['api.tcgdex.net', 'api.lorcast.com', 'optcgapi.com'];
 
@@ -12,11 +12,8 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const req = e.request; if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin === location.origin) {            // app files: cache first, update in background
-    e.respondWith(caches.match(req).then(hit => {
-      const net = fetch(req).then(r => { if (r.ok) caches.open(SHELL).then(c => c.put(req, r.clone())); return r; }).catch(() => hit);
-      return hit || net;
-    }));
+  if (url.origin === location.origin) {            // app files: network first (fresh updates), cache when offline
+    e.respondWith(fetch(req).then(r => { if (r.ok) { const cl = r.clone(); caches.open(SHELL).then(c => c.put(req, cl)); } return r; }).catch(() => caches.match(req)));
   } else if (API_HOSTS.includes(url.hostname) && req.destination !== 'image') {   // data: network first
     e.respondWith(fetch(req).then(r => { if (r.ok) { const cl = r.clone(); caches.open(API).then(c => c.put(req, cl)); } return r; }).catch(() => caches.match(req)));
   } else if (req.destination === 'image') {        // card images: cache first
