@@ -7,6 +7,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="TCG Hub">
 <link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Rubik:wght@600;800;900&display=swap" rel="stylesheet">
 <link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>TCG Hub</title>
@@ -68,6 +69,39 @@ nav.tab button[aria-current=true]{color:var(--ink)}
 .prog{font-size:13px;color:var(--mut);margin-top:8px}
 .sec{margin:20px 0 8px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .toast{position:fixed;left:50%;bottom:calc(80px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;font-size:14px;display:none;z-index:20}
+/* ---------- home hub ---------- */
+h1,h2,.gname{font-family:Rubik,system-ui,sans-serif}
+.hubhead{padding:6px 2px 18px}
+.eyebrow{margin:0 0 4px;color:var(--mut);font-size:14px;font-weight:600}
+.hubhead h2{font-size:clamp(30px,6vw,44px);font-weight:900;letter-spacing:-.5px}
+.hubsum{margin:8px 0 0;color:var(--mut)}.hubsum b{color:var(--ink)}
+.games{display:grid;gap:14px}
+@media(min-width:900px){.games{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.game{position:relative;overflow:hidden;border:0;border-radius:22px;padding:0;text-align:left;color:#fff;min-height:230px;display:flex;align-items:stretch;
+  box-shadow:0 10px 30px -12px #000c;transition:transform .25s ease,box-shadow .25s ease;isolation:isolate}
+.game::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(circle at 85% 20%,#ffffff2e,transparent 45%),repeating-linear-gradient(135deg,#ffffff08 0 2px,transparent 2px 14px)}
+.g-pk{background:linear-gradient(140deg,#ffcb2f 0%,#f29a1a 45%,#c8401b 100%);color:#1b1206}
+.g-lc{background:linear-gradient(140deg,#2a1b6b 0%,#5a35c9 55%,#c99a3b 130%)}
+.g-op{background:linear-gradient(140deg,#d7261e 0%,#8e1218 50%,#14213d 100%)}
+.gtxt{position:relative;z-index:2;display:flex;flex-direction:column;gap:6px;padding:22px;max-width:62%;justify-content:flex-end}
+.gname{font-size:clamp(28px,5vw,38px);font-weight:900;line-height:1;letter-spacing:-.5px}
+.gtag{font-size:14px;font-weight:600;opacity:.85}
+.gbar{height:8px;border-radius:6px;background:#0003;overflow:hidden;margin-top:6px;max-width:220px}.gbar i{display:block;height:100%;background:currentColor;border-radius:6px}
+.gstats{font-size:13px;opacity:.9}.gstats b{font-size:15px}
+.gcta{margin-top:8px;align-self:flex-start;background:#ffffff26;backdrop-filter:blur(6px);border:1px solid #ffffff40;padding:8px 14px;border-radius:30px;font-weight:700;font-size:14px}
+.g-pk .gcta{background:#1b120614;border-color:#1b120633}
+.fan{position:absolute;right:-6px;top:50%;width:46%;height:100%;transform:translateY(-50%);z-index:1;pointer-events:none}
+.fan img{position:absolute;width:clamp(92px,22vw,128px);aspect-ratio:63/88;object-fit:cover;border-radius:8px;box-shadow:0 12px 24px -6px #000b;top:50%;left:50%;transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+.fan .f0{transform:translate(-95%,-50%) rotate(-14deg)}
+.fan .f2{transform:translate(-5%,-50%) rotate(14deg)}
+.fan .f1{transform:translate(-50%,-56%) rotate(0);z-index:2}
+@media(hover:hover){.game:hover{transform:translateY(-4px);box-shadow:0 18px 40px -14px #000e}
+ .game:hover .f0{transform:translate(-110%,-52%) rotate(-20deg)}.game:hover .f2{transform:translate(10%,-52%) rotate(20deg)}.game:hover .f1{transform:translate(-50%,-62%) scale(1.05)}}
+.game:active{transform:scale(.98)}
+@media(min-width:900px){.game{flex-direction:column;min-height:480px}.gtxt{max-width:none;margin-top:auto}
+ .fan{position:relative;right:auto;top:auto;width:100%;height:270px;transform:none}.fan img{width:150px}}
+@media(prefers-reduced-motion:reduce){.game,.fan img{transition:none}}
+.hubmode .wrap{max-width:1240px}
 label{display:block;font-size:13px;font-weight:600;margin:12px 0 4px;color:var(--mut)}
 </style></head><body>
 <div class="wrap">
@@ -77,7 +111,7 @@ label{display:block;font-size:13px;font-weight:600;margin:12px 0 4px;color:var(-
 </div>
 
 <nav class="tab" id="tabs">
-  <button data-p="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>My sets</button>
+  <button data-p="games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>Home</button>
   <button data-p="missing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Missing</button>
   <button data-p="want"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>Wishlist</button>
   <button data-p="browse"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>Add sets</button>
@@ -88,5 +122,5 @@ label{display:block;font-size:13px;font-weight:600;margin:12px 0 4px;color:var(-
 <div class="toast" id="toast"></div>
 <input type="file" id="file" accept="application/json,.json" hidden>
 
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 </body></html>

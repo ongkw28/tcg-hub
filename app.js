@@ -115,7 +115,7 @@ const LS = 'tcghub-v2';
 let S = { tracked: [], own: {}, want: {}, settings: { ptcgKey: '' } };
 try { const l = localStorage.getItem(LS); if (l) S = Object.assign(S, JSON.parse(l)); } catch (e) {}
 const save = () => { try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) { toast('Storage full — export a backup'); } };
-const ui = { page: 'home', game: 'all', set: null, filter: 'all', q: '', rarity: '', sort: 'num', quick: false, browseGame: 'pk', browseQ: '' };
+const ui = { page: 'games', game: 'all', set: null, filter: 'all', q: '', rarity: '', sort: 'num', quick: false, browseGame: 'pk', browseQ: '' };
 const cardsCache = {};      // setKey -> cards[]
 const setsCache = {};       // game -> api set list
 const sk = s => s.game + ':' + (s.lang === 'ja' ? 'ja:' : '') + s.id;
@@ -166,22 +166,70 @@ $('lang').addEventListener('click', () => { S.settings.lang = LANG() === 'ja' ? 
 
 function render() {
   langBtn();
-  document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-current', b.dataset.p === ui.page || (ui.page === 'set' && b.dataset.p === 'home')));
+  document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-current', b.dataset.p === ui.page || ((ui.page === 'set' || ui.page === 'home') && b.dataset.p === 'games')));
   const p = ui.page;
   if (p === 'browse') gameChips(ui.browseGame, 'browseGame');
-  else if (p === 'settings' || p === 'set') $('games').innerHTML = '';
+  else if (p === 'settings' || p === 'set' || p === 'games') $('games').innerHTML = '';
   else gameChips(ui.game, 'game');
-  ({ home: renderHome, set: renderSet, missing: () => renderList('missing'), want: () => renderList('want'), browse: renderBrowse, settings: renderSettings })[p]();
+  document.body.classList.toggle('hubmode', p === 'games');
+  ({ games: renderGames, home: renderHome, set: renderSet, missing: () => renderList('missing'), want: () => renderList('want'), browse: renderBrowse, settings: renderSettings })[p]();
+}
+
+const HERO = {
+  pk: { en: ['https://assets.tcgdex.net/en/sv/sv03.5/025/high.webp', 'https://assets.tcgdex.net/en/sv/sv03.5/006/high.webp', 'https://assets.tcgdex.net/en/sv/sv03.5/150/high.webp'],
+        ja: ['https://assets.tcgdex.net/ja/SV/SV2a/025/high.webp', 'https://assets.tcgdex.net/ja/SV/SV2a/006/high.webp', 'https://assets.tcgdex.net/ja/SV/SV2a/150/high.webp'] },
+  lc: { en: ['https://cards.lorcast.io/card/digital/normal/crd_682afbbf65fa43ec8d17d382183a81e0.avif?1709690747', 'https://cards.lorcast.io/card/digital/normal/crd_cd96e3f148dd46de80ac08abe51a48e4.avif?1709690747', 'https://cards.lorcast.io/card/digital/normal/crd_78e5de38150f48c5b9813c08cc534dfb.avif?1709690747'] },
+  op: { en: ['https://optcgapi.com/media/static/Card_Images/OP01-120.jpg', 'https://optcgapi.com/media/static/Card_Images/OP05-119.jpg', 'https://optcgapi.com/media/static/Card_Images/OP01-001.jpg'] }
+};
+const TAG = { pk: 'Gotta catch ’em all', lc: 'Every glimmer, every chapter', op: 'Chart your course to every card' };
+
+function heroCards(gk) {
+  // your three most valuable owned cards, else featured cards
+  const mine = [];
+  trackedFor(gk).forEach(s => (cardsCache[sk(s)] || []).forEach(c => { if (qty(s, c) && safeUrl(c.imgL || c.img)) mine.push(c); }));
+  mine.sort((a, b) => (b.price || 0) - (a.price || 0));
+  if (mine.length >= 3) return { mine: true, urls: mine.slice(0, 3).map(c => c.imgL || c.img) };
+  const h = HERO[gk]; return { mine: false, urls: (h[LANG()] || h.en) };
+}
+
+function renderGames() {
+  $('title').textContent = 'TCG Hub';
+  let O = 0, T = 0, V = 0;
+  const panels = Object.entries(GAMES).map(([gk, g]) => {
+    const sets = trackedFor(gk); let o = 0, t = 0, v = 0, mv = 0;
+    sets.forEach(s => { const x = statFor(s); o += x.o; t += x.t; v += x.v; mv += x.mv; });
+    O += o; T += t; V += v;
+    const p = t ? Math.round(o / t * 100) : 0, hc = heroCards(gk);
+    return `<button class="game g-${gk}" data-game="${gk}">
+      <span class="fan">${hc.urls.map((u, i) => `<img src="${esc(u)}" alt="" class="f${i}" loading="${i ? 'lazy' : 'eager'}" onerror="this.style.visibility='hidden'">`).join('')}</span>
+      <span class="gtxt">
+        <span class="gname">${g.name}</span>
+        <span class="gtag">${hc.mine ? 'Your top cards' : TAG[gk]}</span>
+        ${sets.length ? `<span class="gbar"><i style="width:${p}%"></i></span>
+        <span class="gstats"><b>${p}%</b> complete · ${o}/${t} cards · ${sets.length} set${sets.length === 1 ? '' : 's'}</span>
+        <span class="gstats">${t - o} missing${mv ? ' · ' + money(mv) + ' to finish' : ''}${v ? ' · worth ' + money(v) : ''}</span>`
+        : `<span class="gstats">No ${LANG() === 'ja' ? 'Japanese ' : ''}sets tracked yet</span>`}
+        <span class="gcta">${sets.length ? 'Open collection' : 'Start tracking'} →</span>
+      </span></button>`;
+  }).join('');
+  $('view').innerHTML = `<section class="hubhead">
+      <p class="eyebrow">${LANG() === 'ja' ? 'Japanese collection' : 'English collection'}</p>
+      <h2>Choose your game</h2>
+      ${T ? `<p class="hubsum"><b>${O.toLocaleString()}</b> cards collected · <b>${T - O}</b> to go · worth <b>${money(V)}</b></p>` : `<p class="hubsum">Pick a game to start tracking your collection.</p>`}
+    </section>
+    <div class="games">${panels}</div>`;
+  // load cached card lists so stats/top cards fill in
+  S.tracked.filter(s => !cardsCache[sk(s)]).forEach(s => idb.get('cards:' + sk(s)).then(c => { if (c) { cardsCache[sk(s)] = c; if (ui.page === 'games') renderGames(); } }).catch(() => {}));
 }
 
 function trackedFor(game) { return S.tracked.filter(s => (game === 'all' || s.game === game) && (s.lang || 'en') === LANG()); }
 
 function renderHome() {
-  $('title').textContent = LANG() === 'ja' ? 'My collection (JP)' : 'My collection';
+  $('title').textContent = (ui.game === 'all' ? 'All games' : GAMES[ui.game].name) + (LANG() === 'ja' ? ' (JP)' : '');
   const sets = trackedFor(ui.game);
   let o = 0, t = 0, v = 0, mv = 0, cp = 0;
   sets.forEach(s => { const x = statFor(s); o += x.o; t += x.t; v += x.v; mv += x.mv; cp += x.copies; });
-  let h = `<div class="stats">
+  let h = `<div class="row" style="margin-bottom:12px"><button data-go="games">← Home</button></div><div class="stats">
     <div class="stat"><b>${t ? Math.round(o / t * 100) : 0}%</b><span>complete · ${sets.length} sets</span></div>
     <div class="stat"><b>${o}<span style="font-size:14px"> / ${t}</span></b><span>unique cards owned</span></div>
     <div class="stat"><b>${t - o}</b><span>missing</span></div>
@@ -345,6 +393,9 @@ $('games').addEventListener('click', e => { const b = e.target.closest('[data-ch
 
 $('view').addEventListener('click', async e => {
   const t = e.target;
+  const gm = t.closest('[data-game]');
+  if (gm) { ui.game = gm.dataset.game; ui.browseGame = gm.dataset.game;
+    ui.page = trackedFor(ui.game).length ? 'home' : 'browse'; render(); scrollTo(0, 0); return; }
   const go = t.closest('[data-go]'); if (go) { ui.page = go.dataset.go; render(); return; }
   const op = t.closest('[data-open]'); if (op) { ui.set = op.dataset.open; ui.page = 'set'; ui.q = ''; ui.filter = 'all'; ui.rarity = ''; render(); scrollTo(0, 0); return; }
   const tr = t.closest('[data-track]');
