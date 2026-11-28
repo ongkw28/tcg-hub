@@ -121,7 +121,9 @@ const GAMES = {
         const group = lang === 'ja' ? (({ SV: 'Scarlet & Violet', S: 'Sword & Shield', SM: 'Sun & Moon', M: 'Mega Evolution', XY: 'XY', XYb: 'XY BREAK', BW: 'Black & White' })[d.id] || d.name) : d.name;
         (d.sets || []).filter(s => !(lang === 'ja' && /^CS/i.test(s.id))).forEach((s, j) => out.push({ id: s.id, name: s.name, en: lang === 'ja' ? jpEnglish(s) : '', code: s.id.toUpperCase(),
           total: s.cardCount && (s.cardCount.official || s.cardCount.total), all: s.cardCount && s.cardCount.total,
-          icon: s.symbol ? s.symbol + '.png' : '', logo: s.logo ? s.logo + '.png' : '', group, order: i * 1000 + j }));
+          icon: s.symbol ? s.symbol + '.png' : '', logo: s.logo ? s.logo + '.png' : '', group, order: i * 1000 + j,
+          thumbs: lang === 'ja' && s.cardCount ? [...new Set([s.cardCount.total, s.cardCount.official + 1, s.cardCount.official, 1].filter(n => n > 0))]
+            .map(n => `https://assets.tcgdex.net/ja/${d.id}/${s.id}/${String(n).padStart(3, '0')}/low.webp`) : null }));
       });
       if (lang === 'ja') {   // JP: newest era first, then set number high → low (SV11W, SV10, SV9a…)
         const ERA = ['M', 'SV', 'S', 'SM', 'XYb', 'XY', 'BW', 'L', 'PCG', 'ADV', 'e', 'web', 'VS', 'neo', 'PMCG'];
@@ -271,7 +273,22 @@ function renderGames() {
 }
 
 /* ---------- game page: all sets as a list ---------- */
+// Japanese sets: show a card from the set; try candidates in turn and remember the one that loads
+let THUMB = {}; try { THUMB = JSON.parse(localStorage.getItem('tcghub-thumbs') || '{}'); } catch (e) {}
+window.tcgThumbOk = img => { const id = img.dataset.id; if (THUMB[id] !== img.src) { THUMB[id] = img.src; try { localStorage.setItem('tcghub-thumbs', JSON.stringify(THUMB)); } catch (e) {} } };
+window.tcgThumbNext = img => {
+  const list = JSON.parse(img.dataset.c || '[]'), id = img.dataset.id;
+  if (list.length) { img.dataset.c = JSON.stringify(list.slice(1)); img.src = list[0]; return; }
+  THUMB[id] = ''; try { localStorage.setItem('tcghub-thumbs', JSON.stringify(THUMB)); } catch (e) {}
+  const box = img.parentNode; box.className = 'sico txt g-pkb'; box.textContent = img.dataset.code;
+};
 function setIcon(gk, s) {
+  if (s.thumbs && s.thumbs.length) {
+    const known = THUMB[s.id];
+    if (known === '') return `<span class="sico txt g-${gk}b">${esc(String(s.code || '?').slice(0, 5))}</span>`;
+    const list = known ? [known] : s.thumbs;
+    return `<span class="sico thumb"><img src="${esc(list[0])}" alt="" loading="lazy" data-id="${esc(s.id)}" data-code="${esc(String(s.code || '').slice(0, 5))}" data-c="${esc(JSON.stringify(list.slice(1)))}" onload="tcgThumbOk(this)" onerror="tcgThumbNext(this)"></span>`;
+  }
   if (safeUrl(s.icon)) return `<span class="sico"><img src="${esc(s.icon)}" alt="" loading="lazy" onerror="this.parentNode.innerHTML='${esc(String(s.code || '').slice(0, 5))}'"></span>`;
   return `<span class="sico txt g-${gk}b">${esc(String(s.code || '?').replace(/^set_.*/, '?').slice(0, 5))}</span>`;
 }
@@ -453,7 +470,7 @@ $('view').addEventListener('click', async e => {
     const key = sk({ game: gk, id: s.id, lang });
     let tr = S.tracked.find(x => sk(x) === key);
     if (!tr) { tr = Object.assign({ game: gk, lang }, s); S.tracked.push(tr); save(); }
-    else Object.assign(tr, { en: s.en, icon: s.icon, group: s.group });
+    else Object.assign(tr, { en: s.en, icon: s.icon, group: s.group, thumbs: s.thumbs });
     ui.set = key; ui.page = 'set'; ui.q = ''; ui.filter = 'all'; ui.rarity = ''; render(); scrollTo(0, 0); return;
   }
   const tile = t.closest('.c');
