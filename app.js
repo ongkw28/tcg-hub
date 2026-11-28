@@ -233,7 +233,7 @@ function setIcon(gk, s) {
 }
 async function renderGame() {
   const gk = ui.game, g = GAMES[gk], lang = ui.lang, key = gk + ':' + lang;
-  $('title').textContent = g.name;
+  $('title').textContent = 'TCG Hub';
   const head = `<div class="ghead g-${gk}"><button data-go="games" class="back">Home</button><h2>${g.name}</h2>
     <div class="seg" role="tablist">${g.langs.map(l => `<button role="tab" data-lang="${l}" aria-selected="${l === lang}">${l === 'ja' ? 'Japanese' : 'English'}</button>`).join('')}</div></div>
     <div class="row" style="margin:12px 0"><input id="sq" type="search" placeholder="Search ${LBL[lang]} ${g.name} sets${lang === 'ja' && gk === 'pk' ? ' (English or Japanese name)' : ''}" value="${esc(ui.setQ)}" aria-label="Search sets"></div>`;
@@ -275,7 +275,7 @@ async function renderSet() {
   const set = S.tracked.find(s => sk(s) === ui.set);
   if (!set) { ui.page = 'game'; return render(); }
   const g = GAMES[set.game];
-  $('title').textContent = g.name;
+  $('title').textContent = 'TCG Hub';
   const back = `<button data-go="game">${LBL[set.lang || 'en']} ${g.name} sets</button>`;
   if (!cardsCache[sk(set)]) $('view').innerHTML = `<div class="row">${back}</div><p class="hint">Loading cards…</p>`;
   let cards;
