@@ -1,6 +1,6 @@
 # TCG Hub — setup (about 10 minutes, free)
 
-Tracks Pokémon, Lorcana and One Piece. Card lists, images and market prices load automatically.
+Tracks Pokémon, Lorcana and One Piece, in English or Japanese (tap the 🇬🇧/🇯🇵 button at the top to switch; each language keeps its own collection). Card lists, images and market prices load automatically.
 
 ## 1. Put it online with GitHub Pages (free)
 1. Make a free account at github.com.

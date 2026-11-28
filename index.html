@@ -71,7 +71,7 @@ nav.tab button[aria-current=true]{color:var(--ink)}
 label{display:block;font-size:13px;font-weight:600;margin:12px 0 4px;color:var(--mut)}
 </style></head><body>
 <div class="wrap">
-  <div class="top"><h1 id="title">TCG Hub</h1><span class="net" id="net">Online</span></div>
+  <div class="top"><h1 id="title">TCG Hub</h1><span class="row" style="flex-wrap:nowrap"><button id="lang" aria-label="Switch English / Japanese sets">🇬🇧 English</button><span class="net" id="net">Online</span></span></div>
   <div class="chips" id="games"></div>
   <main id="view"></main>
 </div>
@@ -88,5 +88,5 @@ label{display:block;font-size:13px;font-weight:600;margin:12px 0 4px;color:var(-
 <div class="toast" id="toast"></div>
 <input type="file" id="file" accept="application/json,.json" hidden>
 
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 </body></html>

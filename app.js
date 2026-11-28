@@ -42,28 +42,33 @@ const GAMES = {
   pk: {
     name: 'Pokémon', color: 'var(--pk)',
     // Data from TCGdex (api.tcgdex.net): fast, free, includes TCGplayer USD prices.
-    async sets() {
-      const j = await getJSON('https://api.tcgdex.net/v2/en/sets');
+    async sets(lang) {
+      const j = await getJSON(`https://api.tcgdex.net/v2/${lang}/sets`);
       return j.filter(s => !/^(A\d|B\d|P-A|P-B)/i.test(s.id))   // skip TCG Pocket (digital) sets
         .reverse()
         .map(s => ({ id: s.id, name: s.name, code: s.id.toUpperCase(), total: s.cardCount && s.cardCount.official, all: s.cardCount && s.cardCount.total, logo: s.logo ? s.logo + '.png' : '' }));
     },
-    async cards(id) {
-      const s = await getJSON(`https://api.tcgdex.net/v2/en/sets/${encodeURIComponent(id)}`);
+    async cards(id, set) {
+      const lang = set && set.lang || 'en';
+      const s = await getJSON(`https://api.tcgdex.net/v2/${lang}/sets/${encodeURIComponent(id)}`);
       // brand-new sets may lack TCGdex images: fall back to the pokemontcg.io image CDN (me06 -> me6, sv03.5 -> sv3pt5)
       const alt = String(id).replace(/^([a-z]+)0(\d)/i, '$1$2').replace('.5', 'pt5');
       return (s.cards || []).map(c => {
-        const n = parseInt(c.localId, 10), fb = isNaN(n) ? '' : `https://images.pokemontcg.io/${alt}/${n}`;
+        const n = parseInt(c.localId, 10), fb = (isNaN(n) || lang !== 'en') ? '' : `https://images.pokemontcg.io/${alt}/${n}`;
         return { id: c.id, n: c.localId, name: c.name, r: '', img: c.image ? c.image + '/low.webp' : (fb && fb + '.png'), imgL: c.image ? c.image + '/high.webp' : (fb && fb + '_hires.png'), price: 0 };
       });
     },
     // fills in rarity + price card by card (runs in the background, then cached)
-    async enrich(c) {
-      const d = await getJSON(`https://api.tcgdex.net/v2/en/cards/${encodeURIComponent(c.id)}`, null, 2);
+    async enrich(c, set) {
+      const lang = set && set.lang || 'en';
+      const d = await getJSON(`https://api.tcgdex.net/v2/${lang}/cards/${encodeURIComponent(c.id)}`, null, 2);
       c.r = d.rarity || '';
       const tp = d.pricing && d.pricing.tcgplayer || {};
       const v = tp.normal || tp.holofoil || tp['reverse-holofoil'] || tp['1st-edition-holofoil'] || Object.values(tp).find(x => x && typeof x === 'object') || {};
       c.price = v.marketPrice || v.midPrice || 0;
+      if (!c.price && d.pricing && d.pricing.cardmarket) {   // Japanese cards: Cardmarket EUR, converted at ~1.08 USD
+        const cm = d.pricing.cardmarket; c.price = +(((cm.trend || cm.avg || cm['trend-holo'] || cm['avg-holo'] || 0)) * 1.08).toFixed(2);
+      }
     }
   },
   lc: {
@@ -113,7 +118,8 @@ const save = () => { try { localStorage.setItem(LS, JSON.stringify(S)); } catch 
 const ui = { page: 'home', game: 'all', set: null, filter: 'all', q: '', rarity: '', sort: 'num', quick: false, browseGame: 'pk', browseQ: '' };
 const cardsCache = {};      // setKey -> cards[]
 const setsCache = {};       // game -> api set list
-const sk = s => s.game + ':' + s.id;
+const sk = s => s.game + ':' + (s.lang === 'ja' ? 'ja:' : '') + s.id;
+const LANG = () => S.settings.lang || 'en';
 const ck = (s, c) => sk(s) + ':' + c.id;
 const qty = (s, c) => S.own[ck(s, c)] || 0;
 
@@ -133,7 +139,7 @@ const enriching = {};
 async function enrichSet(set, cards) {
   const k = sk(set); if (enriching[k]) return; enriching[k] = 1;
   const todo = cards.slice(); let done = 0, last = Date.now();
-  const work = async () => { while (todo.length) { const c = todo.shift(); try { await GAMES[set.game].enrich(c); } catch (e) {} done++;
+  const work = async () => { while (todo.length) { const c = todo.shift(); try { await GAMES[set.game].enrich(c, set); } catch (e) {} done++;
     if (Date.now() - last > 1500) { last = Date.now(); const p = $('enrich'); if (p) p.textContent = `Loading rarities & prices… ${done}/${cards.length}`; } } };
   await Promise.all(Array.from({ length: 8 }, work));
   await idb.set('cards:' + k, cards).catch(() => {});
@@ -155,7 +161,11 @@ function gameChips(active, key) {
   $('games').innerHTML = list.map(([k, n]) => `<button data-chip="${key}" data-v="${k}" aria-pressed="${active === k}">${n}</button>`).join('');
 }
 
+function langBtn() { const b = $('lang'); b.textContent = LANG() === 'ja' ? '🇯🇵 Japanese' : '🇬🇧 English'; }
+$('lang').addEventListener('click', () => { S.settings.lang = LANG() === 'ja' ? 'en' : 'ja'; save(); if (ui.page === 'set') ui.page = 'home'; toast(LANG() === 'ja' ? 'Showing Japanese sets' : 'Showing English sets'); render(); });
+
 function render() {
+  langBtn();
   document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-current', b.dataset.p === ui.page || (ui.page === 'set' && b.dataset.p === 'home')));
   const p = ui.page;
   if (p === 'browse') gameChips(ui.browseGame, 'browseGame');
@@ -164,10 +174,10 @@ function render() {
   ({ home: renderHome, set: renderSet, missing: () => renderList('missing'), want: () => renderList('want'), browse: renderBrowse, settings: renderSettings })[p]();
 }
 
-function trackedFor(game) { return S.tracked.filter(s => game === 'all' || s.game === game); }
+function trackedFor(game) { return S.tracked.filter(s => (game === 'all' || s.game === game) && (s.lang || 'en') === LANG()); }
 
 function renderHome() {
-  $('title').textContent = 'My collection';
+  $('title').textContent = LANG() === 'ja' ? 'My collection (JP)' : 'My collection';
   const sets = trackedFor(ui.game);
   let o = 0, t = 0, v = 0, mv = 0, cp = 0;
   sets.forEach(s => { const x = statFor(s); o += x.o; t += x.t; v += x.v; mv += x.mv; cp += x.copies; });
@@ -260,19 +270,19 @@ async function renderList(kind) {
 
 async function renderBrowse() {
   $('title').textContent = 'Add sets';
-  const gk = ui.browseGame, g = GAMES[gk];
+  const gk = ui.browseGame, g = GAMES[gk], lang = LANG(), ck2 = gk + ':' + lang;
   $('view').innerHTML = `<div class="row"><input id="bq" type="search" placeholder="Search ${g.name} sets" value="${esc(ui.browseQ)}" aria-label="Search sets"></div><p class="hint">Loading ${g.name} sets…</p>`;
-  let sets = setsCache[gk];
+  let sets = setsCache[ck2];
   if (!sets) {
-    try { sets = setsCache[gk] = await g.sets(); idb.set('sets:' + gk, sets).catch(() => {}); }
-    catch (e) { sets = await idb.get('sets:' + gk).catch(() => null); if (sets) setsCache[gk] = sets; else { $('view').querySelector('.hint').textContent = 'Couldn\'t reach the ' + g.name + ' card database (' + e.message + '). Check your connection.'; return; } }
+    try { sets = setsCache[ck2] = await g.sets(lang); idb.set('sets:' + ck2, sets).catch(() => {}); }
+    catch (e) { sets = await idb.get('sets:' + ck2).catch(() => null); if (sets) setsCache[ck2] = sets; else { $('view').querySelector('.hint').textContent = 'Couldn\'t reach the ' + g.name + ' card database (' + e.message + '). Check your connection.'; return; } }
   }
-  if (ui.page !== 'browse' || ui.browseGame !== gk) return;
+  if (ui.page !== 'browse' || ui.browseGame !== gk || LANG() !== lang) return;
   const q = ui.browseQ.toLowerCase();
   const list = sets.filter(s => !q || (s.name + ' ' + s.code + ' ' + (s.series || '')).toLowerCase().includes(q));
   const tracked = new Set(S.tracked.map(sk));
-  $('view').querySelector('.hint').outerHTML = `<p class="hint">${list.length} sets. Tap to start tracking.</p><div class="sets" style="--g:${g.color}">${list.map(s => {
-    const on = tracked.has(gk + ':' + s.id);
+  $('view').querySelector('.hint').outerHTML = `<p class="hint">${list.length} ${lang === 'ja' ? 'Japanese' : 'English'} sets. Tap to start tracking.${lang === 'ja' && gk !== 'pk' ? ' Japanese ' + g.name + ' cards use the same card numbers as English, so these lists cover your Japanese prints too (Japan-only sets appear once released in English).' : ''}${lang === 'ja' && gk === 'pk' ? ' Prices are Cardmarket (€) converted to approx. USD.' : ''}</p><div class="sets" style="--g:${g.color}">${list.map(s => {
+    const on = tracked.has(sk({ game: gk, id: s.id, lang }));
     return `<button class="set" data-track="${esc(s.id)}" ${on ? 'style="opacity:.6"' : ''}>${safeUrl(s.logo) ? `<img src="${esc(s.logo)}" alt="" loading="lazy">` : ''}
       <span class="t"><small>${esc(s.code || '')}${s.series ? ' · ' + esc(s.series) : ''}${s.release ? ' · ' + esc(String(s.release).slice(0, 10)) : ''}${s.kind === 'deck' ? ' · Starter deck' : ''}</small><h3>${esc(s.name)}</h3>
       <small>${on ? '✓ Tracking' : (s.total ? s.total + ' cards (' + s.all + ' with secrets)' : '+ Track this set')}</small></span></button>`; }).join('')}</div>`;
@@ -339,9 +349,10 @@ $('view').addEventListener('click', async e => {
   const op = t.closest('[data-open]'); if (op) { ui.set = op.dataset.open; ui.page = 'set'; ui.q = ''; ui.filter = 'all'; ui.rarity = ''; render(); scrollTo(0, 0); return; }
   const tr = t.closest('[data-track]');
   if (tr) {
-    const gk = ui.browseGame, s = setsCache[gk].find(x => String(x.id) === tr.dataset.track);
-    if (S.tracked.some(x => x.game === gk && String(x.id) === String(s.id))) { ui.set = gk + ':' + s.id; ui.page = 'set'; render(); return; }
-    S.tracked.push(Object.assign({ game: gk }, s)); save(); toast('Tracking ' + s.name); renderBrowse(); return;
+    const gk = ui.browseGame, lang = LANG(), s = setsCache[gk + ':' + lang].find(x => String(x.id) === tr.dataset.track);
+    const key = sk({ game: gk, id: s.id, lang });
+    if (S.tracked.some(x => sk(x) === key)) { ui.set = key; ui.page = 'set'; render(); return; }
+    S.tracked.push(Object.assign({ game: gk, lang }, s)); save(); toast('Tracking ' + s.name); renderBrowse(); return;
   }
   const tile = t.closest('.c');
   if (tile) {
@@ -359,8 +370,7 @@ $('view').addEventListener('click', async e => {
   if (t.id === 'imp') $('file').click();
   if (t.id === 'offAll') { t.disabled = true; await cacheImages(S.tracked); t.disabled = false; }
   if (t.id === 'refAll') { t.disabled = true; let ok = 0; for (const s of S.tracked) { try { await loadCards(s, true); ok++; } catch (err) {} $('prog').textContent = `Refreshed ${ok}/${S.tracked.length}`; } t.disabled = false; toast('Prices refreshed'); }
-  if (t.id === 'saveKey') { S.settings.ptcgKey = $('key').value.trim(); save(); delete setsCache.pk; toast('Saved'); }
-});
+  });
 
 let qT;
 $('view').addEventListener('input', e => {
