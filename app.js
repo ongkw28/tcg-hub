@@ -152,7 +152,7 @@ const LANGNOTE = {
 const LS = 'tcghub-v2';
 let S = { tracked: [], own: {}, want: {}, settings: {} };
 try { const l = localStorage.getItem(LS); if (l) S = Object.assign(S, JSON.parse(l)); } catch (e) {}
-const save = () => { try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) { toast('Storage full — export a backup'); } };
+const save = () => { try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) { toast('Storage is full. Export a backup, then remove old sets.'); } };
 const ui = { page: 'games', game: 'pk', lang: 'en', set: null, filter: 'all', q: '', rarity: '', sort: 'num', setQ: '' };
 const cardsCache = {}, setsCache = {};
 const sk = s => s.game + ':' + (s.lang === 'ja' ? 'ja:' : '') + s.id;
@@ -201,30 +201,28 @@ const HERO = {
   lc: ['https://cards.lorcast.io/card/digital/normal/crd_682afbbf65fa43ec8d17d382183a81e0.avif?1709690747', 'https://cards.lorcast.io/card/digital/normal/crd_cd96e3f148dd46de80ac08abe51a48e4.avif?1709690747', 'https://cards.lorcast.io/card/digital/normal/crd_78e5de38150f48c5b9813c08cc534dfb.avif?1709690747'],
   op: ['https://optcgapi.com/media/static/Card_Images/OP01-120.jpg', 'https://optcgapi.com/media/static/Card_Images/OP05-119.jpg', 'https://optcgapi.com/media/static/Card_Images/OP01-001.jpg']
 };
-const TAG = { pk: 'Gotta catch ’em all', lc: 'Every glimmer, every chapter', op: 'Chart your course to every card' };
-function heroCards(gk) {
-  const mine = [];
-  collected(gk).forEach(s => (cardsCache[sk(s)] || []).forEach(c => { if (qty(s, c) && safeUrl(c.imgL || c.img)) mine.push(c); }));
-  mine.sort((a, b) => (b.price || 0) - (a.price || 0));
-  return mine.length >= 3 ? { mine: true, urls: mine.slice(0, 3).map(c => c.imgL || c.img) } : { mine: false, urls: HERO[gk] };
+function heroCard(gk) {
+  let best = null;
+  collected(gk).forEach(s => (cardsCache[sk(s)] || []).forEach(c => { if (qty(s, c) && safeUrl(c.imgL || c.img) && (!best || (c.price || 0) > (best.price || 0))) best = c; }));
+  return best ? best.imgL || best.img : HERO[gk][1];
 }
 function renderGames() {
   $('title').textContent = 'TCG Hub';
-  const m = ownedBySet(); let O = 0, V = 0;
-  const panels = Object.entries(GAMES).map(([gk, g]) => {
+  const m = ownedBySet(); let O = 0;
+  const binders = Object.entries(GAMES).map(([gk, g]) => {
     const sets = collected(gk); let o = 0, v = 0;
-    sets.forEach(s => { o += m[sk(s)] || 0; v += statFor(s).v; }); O += o; V += v;
-    const en = sets.filter(s => s.lang !== 'ja').length, ja = sets.length - en, hc = heroCards(gk);
-    return `<button class="game g-${gk}" data-game="${gk}">
-      <span class="fan">${hc.urls.map((u, i) => `<img src="${esc(u)}" alt="" class="f${i}" onerror="this.style.visibility='hidden'">`).join('')}</span>
-      <span class="gtxt"><span class="gname">${g.name}</span><span class="gtag">${hc.mine ? 'Your top cards' : TAG[gk]}</span>
-        <span class="gstats">${o ? `<b>${o.toLocaleString()}</b> cards collected${v ? ' · worth ' + money(v) : ''}` : 'Nothing collected yet'}</span>
-        <span class="gstats">English & Japanese${sets.length ? ` · ${en} EN / ${ja} JP set${sets.length === 1 ? '' : 's'} started` : ''}</span>
-        <span class="gcta">Browse sets →</span></span></button>`;
+    sets.forEach(s => { o += m[sk(s)] || 0; v += statFor(s).v; }); O += o;
+    const en = sets.filter(s => s.lang !== 'ja').length, ja = sets.length - en;
+    const started = sets.length ? [en && `${en} English`, ja && `${ja} Japanese`].filter(Boolean).join(' and ') + ` set${sets.length === 1 ? '' : 's'} started` : 'English and Japanese sets';
+    return `<button class="binder b-${gk}" data-game="${gk}" aria-label="Open ${g.name}">
+      <span class="spine"><i></i><i></i><i></i></span>
+      <span class="cover"><span class="bname">${g.name}</span><span class="blang">${started}</span>
+        <span class="sleeve"><img src="${esc(heroCard(gk))}" alt="" onerror="this.style.visibility='hidden'"></span>
+        <span class="bstats">${o ? `<span><b>${o.toLocaleString()}</b> cards collected</span>${v ? `<span><b>${money(v)}</b> market value</span>` : ''}` : '<span>No cards collected yet</span>'}</span></span></button>`;
   }).join('');
-  $('view').innerHTML = `<section class="hubhead"><h2>Choose your game</h2>
-      <p class="hubsum">${O ? `<b>${O.toLocaleString()}</b> cards collected · worth <b>${money(V)}</b>` : 'Pick a game, choose English or Japanese, then tap a set to tick off your cards.'}</p></section>
-    <div class="games">${panels}</div>`;
+  $('view').innerHTML = `<section class="hubhead"><h2>Your binders</h2>
+      <p class="hubsum">${O ? `<b>${O.toLocaleString()}</b> cards across all three games.` : 'Open a game, pick English or Japanese, then tick off the cards you own.'}</p></section>
+    <div class="games">${binders}</div>`;
   S.tracked.filter(s => !cardsCache[sk(s)]).forEach(s => idb.get('cards:' + sk(s)).then(c => { if (c) { cardsCache[sk(s)] = c; if (ui.page === 'games') renderGames(); } }).catch(() => {}));
 }
 
@@ -236,8 +234,8 @@ function setIcon(gk, s) {
 async function renderGame() {
   const gk = ui.game, g = GAMES[gk], lang = ui.lang, key = gk + ':' + lang;
   $('title').textContent = g.name;
-  const head = `<div class="ghead g-${gk}"><button data-go="games" class="back">← Home</button><h2>${g.name}</h2>
-    <div class="seg" role="tablist">${g.langs.map(l => `<button role="tab" data-lang="${l}" aria-selected="${l === lang}">${l === 'ja' ? '🇯🇵 Japanese' : '🇬🇧 English'}</button>`).join('')}</div></div>
+  const head = `<div class="ghead g-${gk}"><button data-go="games" class="back">Home</button><h2>${g.name}</h2>
+    <div class="seg" role="tablist">${g.langs.map(l => `<button role="tab" data-lang="${l}" aria-selected="${l === lang}">${l === 'ja' ? 'Japanese' : 'English'}</button>`).join('')}</div></div>
     <div class="row" style="margin:12px 0"><input id="sq" type="search" placeholder="Search ${LBL[lang]} ${g.name} sets${lang === 'ja' && gk === 'pk' ? ' (English or Japanese name)' : ''}" value="${esc(ui.setQ)}" aria-label="Search sets"></div>`;
   let sets = setsCache[key];
   if (!sets) {
@@ -255,8 +253,8 @@ async function renderGame() {
     const k = sk({ game: gk, id: s.id, lang }), o = m[k] || 0, t = (tr[k] && tr[k].count) || s.total || 0, p = t ? Math.min(100, Math.round(o / t * 100)) : 0;
     html += `<button class="srow" style="--g:${g.color}" data-set="${esc(s.id)}">${setIcon(gk, s)}
       <span class="sinfo"><span class="sname">${esc(s.name)}</span>${s.en ? `<span class="sen">${esc(s.en)}</span>` : ''}
-      <span class="smeta">${esc(s.code || '')}${t ? ' · ' + t + ' cards' : ''}${s.kind === 'deck' ? ' · Starter deck' : ''}</span></span>
-      <span class="sprog">${o ? `<b>${o}${t ? '/' + t : ''}</b><span class="mbar"><i style="width:${p}%"></i></span>` : '<span class="hint">—</span>'}</span></button>`;
+      <span class="smeta">${esc(s.code || '')}${t ? `, ${t} cards` : ''}</span></span>
+      <span class="sprog">${o ? `<b>${o}</b>${t ? ' of ' + t : ''}<span class="mbar"><i style="width:${p}%"></i></span>` : ''}</span></button>`;
   }
   if (grp !== null) html += '</div>';
   $('view').innerHTML = head + (lang === 'ja' && LANGNOTE[gk] ? `<p class="hint">${LANGNOTE[gk]}</p>` : '') + (lang === 'ja' && gk === 'pk' ? '<p class="hint">Japanese prices are Cardmarket (€) converted to approx. USD.</p>' : '')
@@ -268,17 +266,17 @@ function cardTile(set, c, showSet) {
   const q = qty(set, c), w = S.want[ck(set, c)];
   return `<div class="c${q ? ' own' : ''}" style="--g:${GAMES[set.game].color}" data-card="${esc(c.id)}" data-sk="${esc(sk(set))}">
     <button class="im" data-toggle aria-label="${q ? 'Owned' : 'Not owned'}: ${esc(c.name)}">${safeUrl(c.img) ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : `<span class="noimg">${esc(c.name)}</span>`}</button>
-    <span class="tick" aria-hidden="true">${q ? '✓' : ''}</span>${q > 1 ? `<span class="q">×${q}</span>` : ''}${w ? '<span class="w">⭐</span>' : ''}
+    <span class="tick" aria-hidden="true">✓</span>${q > 1 ? `<span class="q">×${q}</span>` : ''}${w ? '<span class="w" title="On wishlist">★</span>' : ''}
     <button class="more" data-info aria-label="Details for ${esc(c.name)}">⋯</button>
-    <div class="meta"><span class="nm">${esc(c.name)}</span><span class="sub"><span>#${esc(c.n)}${c.r ? ' · ' + esc(c.r) : ''}</span><span>${c.price ? money(c.price) : ''}</span></span>
-    ${showSet ? `<span class="sub"><span>${esc(set.name)}${set.lang === 'ja' ? ' 🇯🇵' : ''}</span></span>` : ''}</div></div>`;
+    <div class="meta"><span class="nm">${esc(c.name)}</span><span class="sub"><span>${esc(c.n)}</span><span>${c.price ? money(c.price) : ''}</span></span>
+    </div></div>`;
 }
 async function renderSet() {
   const set = S.tracked.find(s => sk(s) === ui.set);
   if (!set) { ui.page = 'game'; return render(); }
   const g = GAMES[set.game];
   $('title').textContent = g.name;
-  const back = `<button data-go="game">← ${g.name} ${set.lang === 'ja' ? 'JP' : 'EN'} sets</button>`;
+  const back = `<button data-go="game">${LBL[set.lang || 'en']} ${g.name} sets</button>`;
   if (!cardsCache[sk(set)]) $('view').innerHTML = `<div class="row">${back}</div><p class="hint">Loading cards…</p>`;
   let cards;
   try { cards = await loadCards(set); }
@@ -299,8 +297,8 @@ async function renderSet() {
   $('view').innerHTML = `<div style="--g:${g.color}">
     <div class="row" style="justify-content:space-between">${back}<span class="row"><button id="offline">Save offline</button><button id="refresh">Refresh prices</button></span></div>
     <div class="shead">${setIcon(set.game, set)}<div><h2>${esc(set.name)}</h2>${set.en ? `<p class="sen" style="margin:2px 0 0">${esc(set.en)}</p>` : ''}
-      <p class="hint" style="margin:4px 0 0">${g.name} · ${LBL[set.lang || 'en']} · ${esc(set.code || '')}</p></div></div>
-    <div class="sstats"><div><b>${x.o}/${x.t}</b><span>collected</span></div><div><b>${x.p}%</b><span>complete</span></div><div><b>${money(x.v)}</b><span>your value</span></div><div><b>${money(x.mv)}</b><span>to finish</span></div></div>
+      <p class="hint" style="margin:4px 0 0">${LBL[set.lang || 'en']} ${g.name}, ${esc(set.code || '')}</p></div></div>
+    <div class="sstats"><div><b>${x.o}/${x.t}</b><span>collected</span></div><div><b>${x.p}%</b><span>complete</span></div><div><b>${money(x.v)}</b><span>your cards are worth</span></div><div><b>${money(x.mv)}</b><span>to finish the set</span></div></div>
     <div class="bar" style="height:10px"><i style="width:${x.p}%"></i></div>
     ${byR ? `<div class="rars">${byR}</div>` : ''}${enriching[sk(set)] ? '<p class="hint" id="enrich">Loading rarities & prices…</p>' : ''}
     <div class="row" style="margin-top:12px">
@@ -309,7 +307,7 @@ async function renderSet() {
       <select id="rar" aria-label="Rarity"><option value="">All rarities</option>${rarities.map(r => `<option${ui.rarity === r ? ' selected' : ''}>${esc(r)}</option>`).join('')}</select>
       <select id="sort" aria-label="Sort">${[['num', 'Set number'], ['price', 'Price'], ['name', 'Name']].map(([k, n]) => `<option value="${k}"${ui.sort === k ? ' selected' : ''}>${n}</option>`).join('')}</select>
     </div>
-    <p class="hint">Tap a card to mark it collected (tap again to unmark). Use ⋯ for copies and wishlist. Showing ${list.length} of ${cards.length}.</p>
+    <p class="hint">Tap a card to put it in your binder, tap again to take it out. The ⋯ button sets extra copies and your wishlist.</p>
     ${list.length ? `<div class="grid">${list.map(c => cardTile(set, c)).join('')}</div>` : '<div class="empty">No cards match.</div>'}</div>`;
   window.scrollTo(0, scrollY);
 }
@@ -326,7 +324,7 @@ function updateSetStats(set) {
 async function renderList(kind) {
   $('title').textContent = kind === 'missing' ? 'Missing cards' : 'Wishlist';
   const sets = kind === 'missing' ? collected() : S.tracked.filter(s => Object.keys(S.want).some(k => k.startsWith(sk(s) + ':')));
-  if (!sets.length) { $('view').innerHTML = `<div class="empty">${kind === 'missing' ? 'Once you start ticking off cards in a set, everything you still need shows up here.' : 'Tap ⋯ on any card and add it to your wishlist.'}<br><br><button class="pri" data-go="games">Browse games</button></div>`; return; }
+  if (!sets.length) { $('view').innerHTML = `<div class="empty">${kind === 'missing' ? 'Tick off cards in a set and everything you still need for it lands here.' : 'Use the ⋯ button on any card to add it to your wishlist.'}<br><br><button class="pri" data-go="games">Open your binders</button></div>`; return; }
   $('view').innerHTML = '<p class="hint">Loading…</p>';
   for (const s of sets) { try { await loadCards(s); } catch (e) {} }
   if (ui.page !== kind) return;
@@ -335,11 +333,11 @@ async function renderList(kind) {
     const cards = (cardsCache[sk(s)] || []).filter(c => (kind === 'missing' ? !qty(s, c) : S.want[ck(s, c)]) && (!q || (c.n + ' ' + c.name + ' ' + c.r + ' ' + s.name).toLowerCase().includes(q)));
     if (!cards.length) continue;
     total += cards.length; const sc = cards.reduce((a, c) => a + (c.price || 0), 0); cost += sc;
-    h += `<div class="sec">${setIcon(s.game, s)}<h3>${esc(s.name)} <span class="hint">${GAMES[s.game].name} · ${LBL[s.lang || 'en']}</span></h3><span class="hint">${cards.length} · ${money(sc)}</span></div>
+    h += `<div class="sec">${setIcon(s.game, s)}<h3>${esc(s.name)}</h3><span class="hint">${LBL[s.lang || 'en']} ${GAMES[s.game].name}, ${cards.length} cards, ${money(sc)}</span></div>
       <div class="grid">${cards.map(c => cardTile(s, c)).join('')}</div>`;
   }
   $('view').innerHTML = `<div class="row"><input id="q" type="search" placeholder="Search e.g. Charizard, OP05-119, Elsa" value="${esc(ui.q)}" aria-label="Search"></div>
-    <p class="hint">${total} card${total === 1 ? '' : 's'} · about ${money(cost)} at market</p>${h || `<div class="empty">${kind === 'missing' ? 'Nothing missing 🎉' : 'Nothing here yet.'}</div>`}`;
+    <p class="hint">${total} card${total === 1 ? '' : 's'}, about ${money(cost)} at market prices</p>${h || `<div class="empty">${kind === 'missing' ? 'Every set you started is complete.' : 'Nothing on your wishlist yet.'}</div>`}`;
 }
 
 function renderSettings() {
@@ -351,7 +349,7 @@ function renderSettings() {
     <div class="row"><button id="offAll">Save all my sets offline</button></div><p class="prog" id="prog"></p>
     <h2 style="margin-top:24px">Prices</h2><p class="hint">TCGplayer market prices (USD). Japanese Pokémon: Cardmarket (€) converted to approx. USD.</p>
     <div class="row"><button id="refAll">Refresh all prices</button></div>
-    <p class="hint" style="margin-top:28px">Card data: TCGdex · Lorcast · OPTCG API. Not affiliated with The Pokémon Company, Disney/Ravensburger or Bandai.</p>`;
+    <p class="hint" style="margin-top:28px">Card data from TCGdex, Lorcast and OPTCG API. Not affiliated with The Pokémon Company, Disney, Ravensburger or Bandai.</p>`;
 }
 
 /* ---------- card detail sheet ---------- */
@@ -361,10 +359,10 @@ function openCard(skey, cid) {
   const draw = () => {
     const q = qty(set, c), w = S.want[ck(set, c)];
     $('sheetIn').innerHTML = `<div class="detail">${safeUrl(c.imgL || c.img) ? `<img src="${esc(c.imgL || c.img)}" alt="">` : '<div></div>'}
-      <div><small class="hint">${GAMES[set.game].name} · ${esc(set.name)} · #${esc(c.n)}</small><h2 style="margin:4px 0">${esc(c.name)}</h2>
-      <p class="hint" style="margin:0">${esc(c.r)}${c.price ? ' · Market ' + money(c.price) : ''}</p>
+      <div><small class="hint">${esc(set.name)}, card ${esc(c.n)}</small><h2 style="margin:4px 0">${esc(c.name)}</h2>
+      <p class="hint" style="margin:0">${esc(c.r)}${c.price ? (c.r ? ', ' : '') + 'market price ' + money(c.price) : ''}</p>
       <label>Copies owned</label><div class="qty"><button data-d="-1" aria-label="Remove one">−</button><b>${q}</b><button data-d="1" aria-label="Add one" class="pri">+</button></div>
-      <button data-wish style="width:100%">${w ? '★ On wishlist — remove' : '☆ Add to wishlist'}</button>
+      <button data-wish style="width:100%">${w ? 'Remove from wishlist' : 'Add to wishlist'}</button>
       <button data-close style="width:100%;margin-top:8px">Done</button></div></div>`;
   };
   draw(); $('sheet').classList.add('on');
@@ -386,7 +384,7 @@ async function cacheImages(sets) {
   urls = [...new Set(urls)]; const total = urls.length; let done = 0; const prog = $('prog');
   const worker = async () => { while (urls.length) { const u = urls.pop(); try { if (!(await cache.match(u))) { const r = await fetch(u, { mode: 'no-cors' }); await cache.put(u, r); } } catch (e) {} done++; if (prog) prog.textContent = `Saved ${done}/${total} images…`; } };
   await Promise.all(Array.from({ length: 6 }, worker));
-  if (prog) prog.textContent = `Done — ${total} images available offline.`;
+  if (prog) prog.textContent = `${total} images saved for offline use.`;
   toast('Saved for offline');
 }
 
@@ -421,7 +419,7 @@ $('view').addEventListener('click', async e => {
     if (t.closest('[data-toggle]')) {
       const c = cardsCache[skey].find(x => String(x.id) === tile.dataset.card), k = ck(set, c);
       if (S.own[k]) delete S.own[k]; else S.own[k] = 1; save();
-      tile.classList.toggle('own', !!S.own[k]); tile.querySelector('.tick').textContent = S.own[k] ? '✓' : '';
+      tile.classList.toggle('own', !!S.own[k]); 
       const qb = tile.querySelector('.q'); if (qb) qb.remove();
       if (ui.page === 'set') { updateSetStats(set); if (ui.filter === 'missing' || ui.filter === 'owned') tile.style.opacity = '.35'; }
       else toast(S.own[k] ? 'Collected: ' + c.name : 'Unmarked: ' + c.name);
