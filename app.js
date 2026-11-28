@@ -294,7 +294,7 @@ async function renderSet() {
   });
   if (ui.sort === 'price') list = list.slice().sort((a, b) => (b.price || 0) - (a.price || 0));
   if (ui.sort === 'name') list = list.slice().sort((a, b) => a.name.localeCompare(b.name));
-  const byR = rarities.map(r => { const a = cards.filter(c => c.r === r); return `<span>${esc(r)} <b>${a.filter(c => qty(set, c)).length}/${a.length}</b></span>`; }).join('');
+  const byR = rarities.map(r => { const a = cards.filter(c => c.r === r); return `<span data-r="${esc(r)}">${esc(r)} <b>${a.filter(c => qty(set, c)).length}/${a.length}</b></span>`; }).join('');
   const scrollY = window.scrollY;
   $('view').innerHTML = `<div style="--g:${g.color}">
     <div class="row" style="justify-content:space-between">${back}<span class="row"><button id="offline">Save offline</button><button id="refresh">Refresh prices</button></span></div>
@@ -312,6 +312,14 @@ async function renderSet() {
     <p class="hint">Tap a card to mark it collected (tap again to unmark). Use ⋯ for copies and wishlist. Showing ${list.length} of ${cards.length}.</p>
     ${list.length ? `<div class="grid">${list.map(c => cardTile(set, c)).join('')}</div>` : '<div class="empty">No cards match.</div>'}</div>`;
   window.scrollTo(0, scrollY);
+}
+
+function updateSetStats(set) {
+  const x = statFor(set), el = document.querySelector('.sstats'); if (!el) return;
+  const b = el.querySelectorAll('b'); b[0].textContent = x.o + '/' + x.t; b[1].textContent = x.p + '%'; b[2].textContent = money(x.v); b[3].textContent = money(x.mv);
+  const bar = document.querySelector('.sstats + .bar i'); if (bar) bar.style.width = x.p + '%';
+  const cards = cardsCache[sk(set)] || [];
+  document.querySelectorAll('.rars span').forEach(sp => { const r = sp.dataset.r; const a = cards.filter(c => c.r === r); sp.querySelector('b').textContent = a.filter(c => qty(set, c)).length + '/' + a.length; });
 }
 
 /* ---------- missing / wishlist across everything ---------- */
@@ -413,7 +421,10 @@ $('view').addEventListener('click', async e => {
     if (t.closest('[data-toggle]')) {
       const c = cardsCache[skey].find(x => String(x.id) === tile.dataset.card), k = ck(set, c);
       if (S.own[k]) delete S.own[k]; else S.own[k] = 1; save();
-      if (ui.page === 'set') renderSet(); else { tile.classList.toggle('own', !!S.own[k]); tile.querySelector('.tick').textContent = S.own[k] ? '✓' : ''; toast(S.own[k] ? 'Collected: ' + c.name : 'Unmarked: ' + c.name); }
+      tile.classList.toggle('own', !!S.own[k]); tile.querySelector('.tick').textContent = S.own[k] ? '✓' : '';
+      const qb = tile.querySelector('.q'); if (qb) qb.remove();
+      if (ui.page === 'set') { updateSetStats(set); if (ui.filter === 'missing' || ui.filter === 'owned') tile.style.opacity = '.35'; }
+      else toast(S.own[k] ? 'Collected: ' + c.name : 'Unmarked: ' + c.name);
       return;
     }
   }
@@ -450,8 +461,6 @@ $('file').addEventListener('change', async e => {
 });
 
 /* ---------- online indicator + service worker ---------- */
-const net = () => { const n = $('net'); n.hidden = navigator.onLine; };
-addEventListener('online', net); addEventListener('offline', net); net();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
