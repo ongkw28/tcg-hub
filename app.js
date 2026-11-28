@@ -79,6 +79,12 @@ const GAMES = {
           total: s.cardCount && (s.cardCount.official || s.cardCount.total), all: s.cardCount && s.cardCount.total,
           icon: s.symbol ? s.symbol + '.png' : '', logo: s.logo ? s.logo + '.png' : '', group, order: i * 1000 + j }));
       });
+      if (lang === 'ja') {   // JP: newest era first, then set number high → low (SV11W, SV10, SV9a…)
+        const ERA = ['M', 'SV', 'S', 'SM', 'XYb', 'XY', 'BW', 'L', 'PCG', 'ADV', 'e', 'web', 'VS', 'neo', 'PMCG'];
+        const rank = s => { const i = ERA.indexOf(series[Math.floor(s.order / 1000)].id); return i < 0 ? 99 : i; };
+        const promo = s => /-P$|^SVP|^SP$/i.test(s.id) ? 1 : 0;
+        return out.sort((a, b) => rank(a) - rank(b) || promo(a) - promo(b) || String(b.id).localeCompare(String(a.id), undefined, { numeric: true, sensitivity: 'base' }));
+      }
       return out.sort((a, b) => b.order - a.order);
     },
     async cards(id, set) {
