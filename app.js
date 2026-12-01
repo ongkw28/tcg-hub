@@ -165,7 +165,7 @@ const GAMES = {
       return (j.results || j).map(c => {
         const iu = c.image_uris && c.image_uris.digital || {}, pr = c.prices || {};
         const base = { n: c.collector_number, name: c.name + (c.version ? ' – ' + c.version : ''), r: c.rarity ? c.rarity.replace(/_/g, ' ') : '', img: iu.small || iu.normal, imgL: iu.large || iu.normal };
-        const foilOnly = /enchanted|iconic/i.test(c.rarity || '');
+        const foilOnly = /enchanted|iconic|epic/i.test(c.rarity || '');   // these come only as foils
         const out = [];
         if (!foilOnly) out.push(Object.assign({ id: c.id, v: 'normal', price: +(pr.usd || 0) }, base));
         out.push(Object.assign({ id: foilOnly ? c.id : c.id + '_foil', v: foilOnly ? 'foilonly' : 'foil', price: +(pr.usd_foil || pr.usd || 0) }, base));
@@ -218,12 +218,17 @@ function collected(game) { const m = ownedBySet(); return S.tracked.filter(s => 
 
 async function loadCards(set, force) {
   const k = sk(set);
-  const stale = c => set.game === 'lc' && c && c.length && c[0].v === undefined;   // saved before cold foils existed
+  const stale = c => set.game === 'lc' && c && c.length && (c[0].v === undefined || c.some(x => /epic/i.test(x.r) && x.v === 'foil'));   // saved before cold foils existed
   if (stale(cardsCache[k])) delete cardsCache[k];
   if (!force && cardsCache[k]) return cardsCache[k];
-  if (!force) { const c = await idb.get('cards:' + k).catch(() => null); if (c && !(set.game === 'lc' && c.length && c[0].v === undefined)) { cardsCache[k] = c; if (GAMES[set.game].enrich && c.length && !c.some(x => x.r)) enrichSet(set, c); return c; } }
+  if (!force) { const c = await idb.get('cards:' + k).catch(() => null); if (c && !stale(c)) { cardsCache[k] = c; if (GAMES[set.game].enrich && c.length && !c.some(x => x.r)) enrichSet(set, c); return c; } }
   const cards = await GAMES[set.game].cards(set.id, set);
   cards.sort((a, b) => numKey(a.n) - numKey(b.n) || String(a.n).localeCompare(String(b.n)));
+  // keep ticks made on an old "cold foil" entry for cards that only come as foils
+  let moved = false;
+  cards.filter(c => c.v === 'foilonly').forEach(c => { [S.own, S.want].forEach(m => { const old = sk(set) + ':' + c.id + '_foil';
+    if (m[old]) { m[sk(set) + ':' + c.id] = Math.max(m[sk(set) + ':' + c.id] || 0, m[old]); delete m[old]; moved = true; } }); });
+  if (moved) save();
   cardsCache[k] = cards; set.count = cards.length; set.updated = Date.now();
   await idb.set('cards:' + k, cards).catch(() => {}); save();
   if (GAMES[set.game].enrich) enrichSet(set, cards);
@@ -334,27 +339,57 @@ async function renderGame() {
 
 /* ---------- binder view: the set laid out page by page ---------- */
 const VIEW = () => S.settings.view || 'list';
-const POCKETS = { 9: 3, 16: 4 };   // 3×3 and 4×4 binder pages
+const PER = 12, COLS = 3;   // 3 × 4 binder pages: 3 across, 4 down
+const bookPage = {};          // set key -> first page shown
+const spreadSize = () => window.matchMedia('(min-width: 900px)').matches ? 2 : 1;
 function binderView(set, cards) {
-  const per = POCKETS[S.settings.pockets] ? +S.settings.pockets : 9, cols = POCKETS[per] || 3, gaps = S.settings.gaps !== false;
-  const q = ui.q.toLowerCase();
+  const gaps = S.settings.gaps !== false, q = ui.q.toLowerCase(), k = sk(set);
   const slots = gaps ? cards : cards.filter(c => qty(set, c));
   const pages = [];
-  for (let i = 0; i < slots.length; i += per) pages.push(slots.slice(i, i + per));
-  const owned = cards.filter(c => qty(set, c)).length;
-  const ctrl = `<div class="bctrl">
-      <label class="bopt">Binder size <select id="pockets">${Object.keys(POCKETS).map(n => `<option value="${n}"${+n === per ? ' selected' : ''}>${POCKETS[n]} × ${POCKETS[n]} (${n} pockets a page)</option>`).join('')}</select></label>
-      <label class="bopt">Layout <select id="gaps"><option value="1"${gaps ? ' selected' : ''}>Save a pocket for every card</option><option value="0"${gaps ? '' : ' selected'}>Only cards I own, no gaps</option></select></label></div>
+  for (let i = 0; i < slots.length; i += PER) pages.push(slots.slice(i, i + PER));
+  const owned = cards.filter(c => qty(set, c)).length, per = spreadSize();
+  // searching jumps to the page holding the first match
+  if (q) { const hit = slots.findIndex(c => (c.n + ' ' + c.name).toLowerCase().includes(q)); if (hit >= 0) bookPage[k] = Math.floor(hit / PER / per) * per; }
+  let start = Math.min(bookPage[k] || 0, Math.max(0, pages.length - 1));
+  start = Math.floor(start / per) * per; bookPage[k] = start;
+  const ctrl = `<div class="bctrl"><label class="bopt">Layout <select id="gaps"><option value="1"${gaps ? ' selected' : ''}>Save a pocket for every card</option><option value="0"${gaps ? '' : ' selected'}>Only cards I own, no gaps</option></select></label></div>
     <p class="hint">${gaps
-      ? `Every card has a fixed pocket in set-number order, so the whole set takes ${pages.length} page${pages.length === 1 ? '' : 's'}. Empty pockets show the card that goes there.`
-      : `Your ${owned} card${owned === 1 ? '' : 's'} packed in set-number order across ${pages.length} page${pages.length === 1 ? '' : 's'}. Adding a card shifts the ones after it.`} Tap a card's picture to add or remove it, or its name to see it large with its details.</p>`;
+      ? `3 × 4 pages. Every card has a fixed pocket in set-number order, so the whole set fills ${pages.length} page${pages.length === 1 ? '' : 's'}.`
+      : `3 × 4 pages. Your ${owned} card${owned === 1 ? '' : 's'} packed in set-number order across ${pages.length} page${pages.length === 1 ? '' : 's'}.`} Tap a card's picture to add or remove it, or its name to see it large.</p>`;
   if (!pages.length) return ctrl + '<div class="empty">No cards in your binder yet. Switch to “Save a pocket for every card” to see where each card will go.</div>';
-  return ctrl + `<div class="pages p${per}">${pages.map((pg, i) => {
-    const pad = Array.from({ length: per - pg.length }, () => '<div class="c blank" aria-hidden="true"></div>').join('');
-    return `<section class="bpage" style="--cols:${cols}"><h4>Page ${i + 1}<span>${esc(pg[0].n)} to ${esc(pg[pg.length - 1].n)}</span></h4>
+  const shown = pages.slice(start, start + per);
+  const last = start + shown.length;
+  const nav = `<div class="bnav"><button data-flip="-1"${start === 0 ? ' disabled' : ''} aria-label="Previous page">Previous</button>
+      <span class="bpos">${shown.length > 1 ? `Pages ${start + 1} and ${last}` : `Page ${start + 1}`} of ${pages.length}</span>
+      <button data-flip="1"${last >= pages.length ? ' disabled' : ''} aria-label="Next page">Next</button></div>`;
+  const page = (pg, i) => {
+    const pad = Array.from({ length: PER - pg.length }, () => '<div class="c blank" aria-hidden="true"></div>').join('');
+    return `<section class="bpage" style="--cols:${COLS}"><h4>Page ${i + 1}<span>${esc(pg[0].n)} to ${esc(pg[pg.length - 1].n)}</span></h4>
       <div class="bgrid">${pg.map(c => cardTile(set, c).replace('class="c', `class="c slot${q && (c.n + ' ' + c.name).toLowerCase().includes(q) ? ' hit' : ''}`)).join('')}${pad}</div></section>`;
-  }).join('')}</div>`;
+  };
+  return ctrl + nav + `<div class="book${per > 1 ? ' two' : ''}${bookFlip ? ' flip' + (bookFlip > 0 ? 'n' : 'p') : ''}" id="book">${shown.map((pg, j) => page(pg, start + j)).join('')}</div>` + nav;
 }
+let bookFlip = 0;
+function flipBook(dir) {
+  const set = S.tracked.find(s => sk(s) === ui.set); if (!set) return;
+  const k = sk(set), per = spreadSize(), gaps = S.settings.gaps !== false;
+  const n = (gaps ? visible(set) : visible(set).filter(c => qty(set, c))).length, total = Math.ceil(n / PER);
+  const next = (bookPage[k] || 0) + dir * per;
+  if (next < 0 || next >= total) return;
+  bookPage[k] = next; bookFlip = dir; ui.q = '';
+  renderSet().then(() => { bookFlip = 0; const b = $('book'); if (b) b.scrollIntoView({ block: 'nearest' }); });
+}
+// arrow keys and swipes turn the pages
+addEventListener('keydown', e => {
+  if (ui.page !== 'set' || VIEW() !== 'binder' || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) || $('sheet').classList.contains('on')) return;
+  if (e.key === 'ArrowRight') flipBook(1); if (e.key === 'ArrowLeft') flipBook(-1);
+});
+let touchX = null, touchY = null;
+addEventListener('touchstart', e => { if (e.target.closest && e.target.closest('#book')) { touchX = e.touches[0].clientX; touchY = e.touches[0].clientY; } else touchX = null; }, { passive: true });
+addEventListener('touchend', e => {
+  if (touchX === null) return; const dx = e.changedTouches[0].clientX - touchX, dy = e.changedTouches[0].clientY - touchY; touchX = null;
+  if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) flipBook(dx < 0 ? 1 : -1);
+}, { passive: true });
 
 /* ---------- set page: full card list to tick off ---------- */
 function cardTile(set, c, showSet) {
@@ -505,6 +540,7 @@ $('tabs').addEventListener('click', e => { const b = e.target.closest('button');
 $('view').addEventListener('click', async e => {
   const t = e.target;
   const gm = t.closest('[data-game]'); if (gm) { ui.game = gm.dataset.game; ui.page = 'game'; ui.setQ = ''; render(); scrollTo(0, 0); return; }
+  const fl = t.closest('[data-flip]'); if (fl) { flipBook(+fl.dataset.flip); return; }
   const vw = t.closest('[data-view]'); if (vw) { S.settings.view = vw.dataset.view; save(); renderSet(); return; }
   const lg = t.closest('[data-lang]'); if (lg) { ui.lang = lg.dataset.lang; ui.setQ = ''; render(); return; }
   const go = t.closest('[data-go]'); if (go) { ui.page = go.dataset.go; render(); scrollTo(0, 0); return; }
@@ -549,7 +585,6 @@ $('view').addEventListener('input', e => {
 });
 $('view').addEventListener('change', e => {
   if (e.target.id === 'lcfoil') { S.settings.lcFoil = e.target.checked; save(); renderSet(); return; }
-  if (e.target.id === 'pockets') { S.settings.pockets = +e.target.value; save(); renderSet(); return; }
   if (e.target.id === 'gaps') { S.settings.gaps = e.target.value === '1'; save(); renderSet(); return; }
   const m = { flt: 'filter', rar: 'rarity', sort: 'sort' }[e.target.id]; if (m) { ui[m] = e.target.value; renderSet(); } });
 

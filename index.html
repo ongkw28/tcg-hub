@@ -19,8 +19,15 @@
   --g:var(--ink);
 }
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overflow-x:hidden}
 html,body{margin:0;background:var(--page);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif}
-body{padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(64px + env(safe-area-inset-bottom)) env(safe-area-inset-left);overflow-x:hidden}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(64px + env(safe-area-inset-bottom)) env(safe-area-inset-left);overflow-x:hidden;max-width:100vw}
+#view,.wrap{max-width:100%;overflow-x:clip}
+.c{overflow:hidden}
+.c .meta{display:block;max-width:100%;overflow:hidden}.c .meta>*{display:block;max-width:100%}.c .meta .sub{display:flex}
+.c .meta .foil{display:inline-block}
+.sstats div{min-width:0}.sstats b{white-space:normal;overflow-wrap:anywhere}
+select{text-overflow:ellipsis;max-width:100%}
 h1,h2,h3{margin:0;font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05}
 h1{font-size:22px;letter-spacing:.2px}
 .wrap{max-width:1180px;margin:0 auto;padding:14px 16px 32px}
@@ -127,6 +134,16 @@ label{display:block;font-size:14px;font-weight:600;margin:14px 0 6px}
 .vtabs button[aria-selected=true]{background:var(--ink);color:#fff}
 .bctrl{display:flex;flex-wrap:wrap;gap:10px 16px}
 .bopt{display:flex;flex-direction:column;gap:4px;margin:0;font-size:13px;color:var(--mut);flex:1 1 200px}
+.bnav{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 0}
+.bnav button{min-width:110px}.bnav button:disabled{opacity:.35}
+.bpos{font:700 18px "Barlow Condensed",sans-serif;text-align:center}
+.book{display:grid;grid-template-columns:minmax(0,1fr);gap:0;max-width:440px;margin:0 auto}
+.book.two{grid-template-columns:repeat(2,minmax(0,1fr));max-width:900px}
+.book.two .bpage:first-child{border-radius:6px 0 0 6px;box-shadow:inset -10px 0 12px -10px #0003,inset 0 0 0 1px #0000001a}
+.book.two .bpage:last-child:not(:first-child){border-radius:0 6px 6px 0;box-shadow:inset 10px 0 12px -10px #0003,inset 0 0 0 1px #0000001a}
+.book .bpage{max-width:none}
+@media(prefers-reduced-motion:no-preference){.book.flipn{animation:flipn .28s ease-out}.book.flipp{animation:flipp .28s ease-out}
+ @keyframes flipn{from{opacity:.2;transform:translateX(24px)}to{opacity:1;transform:none}}@keyframes flipp{from{opacity:.2;transform:translateX(-24px)}to{opacity:1;transform:none}}}
 .pages{display:grid;gap:14px;margin-top:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--pw,330px)),1fr));justify-content:start}
 .pages.p16{--pw:400px}
 .bpage{max-width:calc(var(--pw,330px) + 90px)}
@@ -181,5 +198,5 @@ nav.tab button[aria-current=true]{color:var(--ink);box-shadow:inset 0 3px 0 var(
 <div class="toast" id="toast"></div>
 <input type="file" id="file" accept="application/json,.json" hidden>
 
-<script src="app.js?v=26"></script>
+<script src="app.js?v=28"></script>
 </body></html>
