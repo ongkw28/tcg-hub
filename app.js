@@ -363,8 +363,8 @@ function cardTile(set, c, showSet) {
     <button class="im" data-toggle aria-label="${q ? 'Owned' : 'Not owned'}: ${esc(c.name)}"><span class="pnum">${esc(c.n)}</span>${safeUrl(c.img) ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : `<span class="noimg">${esc(c.name)}</span>`}</button>
     <span class="tick" aria-hidden="true">✓</span>${q > 1 ? `<span class="q">×${q}</span>` : ''}${w ? '<span class="w" title="On wishlist">★</span>' : ''}
     <button class="more" data-info aria-label="Details for ${esc(c.name)}">⋯</button>
-    <div class="meta"><span class="nm">${esc(c.name)}</span>${c.v === 'foil' || c.v === 'foilonly' ? '<span class="foil">Cold foil</span>' : ''}<span class="sub"><span>${esc(c.n)}</span><span>${c.price ? money(c.price) : ''}</span></span>
-    </div></div>`;
+    <button class="meta" data-info aria-label="Details for ${esc(c.name)}"><span class="nm">${esc(c.name)}</span>${c.v === 'foil' || c.v === 'foilonly' ? '<span class="foil">Cold foil</span>' : ''}<span class="sub"><span>${esc(c.n)}</span><span>${c.price ? money(c.price) : ''}</span></span>
+    </button></div>`;
 }
 async function renderSet() {
   const set = S.tracked.find(s => sk(s) === ui.set);
@@ -456,9 +456,14 @@ function openCard(skey, cid) {
   if (!set || !c) return;
   const draw = () => {
     const q = qty(set, c), w = S.want[ck(set, c)];
-    $('sheetIn').innerHTML = `<div class="detail">${safeUrl(c.imgL || c.img) ? `<img src="${esc(c.imgL || c.img)}" alt="">` : '<div></div>'}
-      <div><small class="hint">${esc(set.name)}, card ${esc(c.n)}</small><h2 style="margin:4px 0">${esc(c.name)}</h2>
-      <p class="hint" style="margin:0">${esc(c.r)}${c.price ? (c.r ? ', ' : '') + 'market price ' + money(c.price) : ''}</p>
+    const all = cardsCache[skey] || [], total = all.filter(x => x.v !== 'foil').length;
+    const facts = [['Set', set.name + (set.en ? ` (${set.en})` : '')], ['Number', c.n + (total ? ' / ' + total : '')], ['Rarity', c.r || 'Not listed'],
+      ['Version', c.v === 'foil' || c.v === 'foilonly' ? 'Cold foil' : (set.game === 'lc' ? 'Regular' : '')], ['Market price', c.price ? money(c.price) : 'No price yet'],
+      ['Your value', q && c.price ? money(q * c.price) : '']].filter(f => f[1]);
+    $('sheetIn').innerHTML = `<div class="detail">${safeUrl(c.imgL || c.img) ? `<img src="${esc(c.imgL || c.img)}" alt="${esc(c.name)}">` : '<div class="noimg">No picture yet</div>'}
+      <div><h2 style="margin:0 0 10px">${esc(c.name)}</h2>
+      <dl class="facts">${facts.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+      <button data-col class="${q ? '' : 'pri'}" style="width:100%;margin-top:12px">${q ? 'In your collection. Remove it' : 'Add to your collection'}</button>
       <label>Copies owned</label><div class="qty"><button data-d="-1" aria-label="Remove one">−</button><b>${q}</b><button data-d="1" aria-label="Add one" class="pri">+</button></div>
       <button data-wish style="width:100%">${w ? 'Remove from wishlist' : 'Add to wishlist'}</button>
       <button data-close style="width:100%;margin-top:8px">Done</button></div></div>`;
@@ -466,6 +471,7 @@ function openCard(skey, cid) {
   draw(); $('sheet').classList.add('on');
   $('sheetIn').onclick = e => {
     const t = e.target.closest('button'); if (!t) return;
+    if (t.hasAttribute('data-col')) { const k = ck(set, c); if (S.own[k]) delete S.own[k]; else S.own[k] = 1; save(); draw(); return; }
     if (t.dataset.d) { const k = ck(set, c), n = Math.max(0, (S.own[k] || 0) + +t.dataset.d); if (n) S.own[k] = n; else delete S.own[k]; save(); draw(); }
     else if (t.hasAttribute('data-wish')) { const k = ck(set, c); if (S.want[k]) delete S.want[k]; else S.want[k] = 1; save(); draw(); }
     else if (t.hasAttribute('data-close')) closeSheet();

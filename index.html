@@ -112,7 +112,8 @@ label{display:block;font-size:14px;font-weight:600;margin:14px 0 6px}
 .c .q{position:absolute;left:37px;bottom:52px;height:24px;padding:0 6px;border-radius:4px;background:#fff;color:var(--ink);font-weight:700;font-size:14px;display:flex;align-items:center;box-shadow:inset 0 0 0 1.5px var(--ink)}
 .c .w{position:absolute;top:9px;left:9px;font-size:15px}
 .c .more{position:absolute;top:9px;right:9px;width:32px;height:32px;min-height:0;padding:0;border:0;border-radius:4px;background:#ffffffd9;color:var(--ink);font-size:18px;line-height:1}
-.meta{padding:6px 2px 7px;display:flex;flex-direction:column;gap:1px}
+.meta{padding:6px 2px 7px;display:flex;flex-direction:column;gap:1px;width:100%;min-height:0;border:0;border-radius:0 0 4px 4px;background:none;text-align:left;font-weight:400;cursor:pointer}
+@media(hover:hover){.meta:hover .nm{text-decoration:underline}}
 .nm{font-weight:600;font-size:13px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sub{display:flex;justify-content:space-between;gap:6px;font-size:12px;color:var(--mut)}
 .sub span:last-child{color:var(--ink);font-weight:600}
@@ -153,9 +154,12 @@ nav.tab button[aria-current=true]{color:var(--ink);box-shadow:inset 0 3px 0 var(
 .sheet.on{display:flex}
 .sheet .in{background:var(--pocket);width:min(560px,100%);max-height:92vh;overflow:auto;border-radius:12px 12px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom))}
 @media(min-width:700px){.sheet{align-items:center}.sheet .in{border-radius:12px}}
-.detail{display:grid;grid-template-columns:160px 1fr;gap:16px}
-.detail img{width:100%;border-radius:6px}
-@media(max-width:440px){.detail{grid-template-columns:1fr}.detail img{max-width:240px;margin:0 auto}}
+.sheet .in{width:min(760px,100%)}
+.detail{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px;align-items:start}
+.detail>img{width:100%;border-radius:10px;box-shadow:0 10px 24px -12px #000a;display:block}
+@media(max-width:600px){.detail{grid-template-columns:1fr}.detail>img{max-width:min(340px,100%);margin:0 auto}}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0;font-size:15px}
+.facts dt{color:var(--mut)}.facts dd{margin:0;font-weight:600}
 .qty{display:flex;align-items:center;gap:12px;margin-bottom:12px}.qty button{width:48px;height:48px;font-size:22px;padding:0}.qty b{font:700 28px "Barlow Condensed",sans-serif;min-width:30px;text-align:center}
 .toast{position:fixed;left:50%;bottom:calc(74px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:6px;font-weight:600;font-size:14px;display:none;z-index:20}
 [hidden]{display:none!important}
@@ -177,5 +181,5 @@ nav.tab button[aria-current=true]{color:var(--ink);box-shadow:inset 0 3px 0 var(
 <div class="toast" id="toast"></div>
 <input type="file" id="file" accept="application/json,.json" hidden>
 
-<script src="app.js?v=24"></script>
+<script src="app.js?v=25"></script>
 </body></html>
