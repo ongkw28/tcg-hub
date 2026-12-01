@@ -347,7 +347,7 @@ function binderView(set, cards) {
       ? `Every card has a fixed pocket in set-number order, so the whole set takes ${pages.length} page${pages.length === 1 ? '' : 's'}. Empty pockets show the card that goes there.`
       : `Your ${owned} card${owned === 1 ? '' : 's'} packed in set-number order across ${pages.length} page${pages.length === 1 ? '' : 's'}. Adding a card shifts the ones after it.`} Tap a pocket to add or remove that card.</p>`;
   if (!pages.length) return ctrl + '<div class="empty">No cards in your binder yet. Switch to “Save a pocket for every card” to see where each card will go.</div>';
-  return ctrl + `<div class="pages">${pages.map((pg, i) => {
+  return ctrl + `<div class="pages p${per}">${pages.map((pg, i) => {
     const pad = Array.from({ length: per - pg.length }, () => '<div class="c blank" aria-hidden="true"></div>').join('');
     return `<section class="bpage" style="--cols:${cols}"><h4>Page ${i + 1}<span>${esc(pg[0].n)} to ${esc(pg[pg.length - 1].n)}</span></h4>
       <div class="bgrid">${pg.map(c => cardTile(set, c).replace('class="c', `class="c slot${q && (c.n + ' ' + c.name).toLowerCase().includes(q) ? ' hit' : ''}`)).join('')}${pad}</div></section>`;

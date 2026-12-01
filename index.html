@@ -126,20 +126,22 @@ label{display:block;font-size:14px;font-weight:600;margin:14px 0 6px}
 .vtabs button[aria-selected=true]{background:var(--ink);color:#fff}
 .bctrl{display:flex;flex-wrap:wrap;gap:10px 16px}
 .bopt{display:flex;flex-direction:column;gap:4px;margin:0;font-size:13px;color:var(--mut);flex:1 1 200px}
-.pages{display:grid;gap:18px;margin-top:12px}
-@media(min-width:900px){.pages{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 14px}}
-.bpage{background:var(--sleeve);border-radius:6px;padding:10px 12px 12px;box-shadow:inset 0 0 0 1px #0000001a,0 6px 14px -10px #0007}
-.bpage h4{margin:0 0 8px;font:700 20px/1.1 "Barlow Condensed",sans-serif;display:flex;justify-content:space-between;align-items:baseline}
+.pages{display:grid;gap:14px;margin-top:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--pw,330px)),1fr));justify-content:start}
+.pages.p16{--pw:400px}
+.bpage{max-width:calc(var(--pw,330px) + 90px)}
+.bpage{background:var(--sleeve);border-radius:6px;padding:8px 8px 10px;box-shadow:inset 0 0 0 1px #0000001a,0 6px 14px -10px #0007}
+.bpage h4{margin:0 2px 6px;font:700 17px/1.1 "Barlow Condensed",sans-serif;display:flex;justify-content:space-between;align-items:baseline}
 .bpage h4 span{font:500 13px Barlow,sans-serif;color:var(--mut)}
-.bgrid{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:8px}
-.c.slot .meta{padding:4px 1px 5px}.c.slot .nm{font-size:12px}
-.c.slot:not(.own) .im img,.c.slot:not(.own) .noimg{display:none}
-.c.slot:not(.own) .im{background:repeating-linear-gradient(135deg,#ffffff 0 6px,#f3f5f7 6px 12px);box-shadow:inset 0 0 0 1.5px var(--line)}
-.c.slot:not(.own) .pnum{display:flex;position:absolute;inset:0;align-items:center;justify-content:center;font:700 clamp(18px,4vw,26px) "Barlow Condensed",sans-serif;color:#b3bac4}
+.bgrid{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:5px}
+.c.slot{padding:3px 3px 0}
+.c.slot .meta{padding:2px 1px 3px}.c.slot .nm{font-size:11px}.c.slot .sub{font-size:10px}.c.slot .foil{font-size:9px;padding:0 4px}
+.c.slot .more{width:24px;height:24px;top:5px;right:5px;font-size:14px}
+.c.slot .tick{width:18px;height:18px;font-size:12px;left:6px}
+.c.slot:not(.own) .pnum{display:flex;position:absolute;left:4px;bottom:4px;padding:0 5px;border-radius:3px;background:#ffffffe0;font:700 12px/1.5 "Barlow Condensed",sans-serif;color:var(--mut)}
 .c.slot:not(.own) .nm{color:var(--mut);font-weight:500}
 .c.slot.hit{box-shadow:0 0 0 3px var(--pk2)}
 .c.blank{background:transparent;box-shadow:inset 0 0 0 1.5px #0000000d;aspect-ratio:63/96;border-radius:5px}
-.bgrid .tick{bottom:44px}.bgrid .q{bottom:44px}
+.bgrid .tick{bottom:auto;top:5px}.bgrid .q{bottom:auto;top:5px;left:28px;height:18px;font-size:11px}
 .sec{display:flex;align-items:center;gap:10px;margin:26px 0 0}.sec h3{flex:1;font-size:22px}.sec .sico{width:36px;height:36px}
 
 /* ---------- nav, sheet, toast ---------- */
@@ -175,5 +177,5 @@ nav.tab button[aria-current=true]{color:var(--ink);box-shadow:inset 0 3px 0 var(
 <div class="toast" id="toast"></div>
 <input type="file" id="file" accept="application/json,.json" hidden>
 
-<script src="app.js?v=22"></script>
+<script src="app.js?v=23"></script>
 </body></html>
