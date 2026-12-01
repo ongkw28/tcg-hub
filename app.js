@@ -218,6 +218,8 @@ function collected(game) { const m = ownedBySet(); return S.tracked.filter(s => 
 
 async function loadCards(set, force) {
   const k = sk(set);
+  const stale = c => set.game === 'lc' && c && c.length && c[0].v === undefined;   // saved before cold foils existed
+  if (stale(cardsCache[k])) delete cardsCache[k];
   if (!force && cardsCache[k]) return cardsCache[k];
   if (!force) { const c = await idb.get('cards:' + k).catch(() => null); if (c && !(set.game === 'lc' && c.length && c[0].v === undefined)) { cardsCache[k] = c; if (GAMES[set.game].enrich && c.length && !c.some(x => x.r)) enrichSet(set, c); return c; } }
   const cards = await GAMES[set.game].cards(set.id, set);
