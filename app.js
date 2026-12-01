@@ -347,7 +347,7 @@ function binderView(set, cards) {
       <label class="bopt">Layout <select id="gaps"><option value="1"${gaps ? ' selected' : ''}>Save a pocket for every card</option><option value="0"${gaps ? '' : ' selected'}>Only cards I own, no gaps</option></select></label></div>
     <p class="hint">${gaps
       ? `Every card has a fixed pocket in set-number order, so the whole set takes ${pages.length} page${pages.length === 1 ? '' : 's'}. Empty pockets show the card that goes there.`
-      : `Your ${owned} card${owned === 1 ? '' : 's'} packed in set-number order across ${pages.length} page${pages.length === 1 ? '' : 's'}. Adding a card shifts the ones after it.`} Tap a pocket to add or remove that card.</p>`;
+      : `Your ${owned} card${owned === 1 ? '' : 's'} packed in set-number order across ${pages.length} page${pages.length === 1 ? '' : 's'}. Adding a card shifts the ones after it.`} Tap a card's picture to add or remove it, or its name to see it large with its details.</p>`;
   if (!pages.length) return ctrl + '<div class="empty">No cards in your binder yet. Switch to “Save a pocket for every card” to see where each card will go.</div>';
   return ctrl + `<div class="pages p${per}">${pages.map((pg, i) => {
     const pad = Array.from({ length: per - pg.length }, () => '<div class="c blank" aria-hidden="true"></div>').join('');
@@ -405,7 +405,7 @@ async function renderSet() {
     </div>
     ${set.game === 'lc' ? `<label class="fopt"><input type="checkbox" id="lcfoil"${foilsOn() ? ' checked' : ''}> Track cold foils as separate cards</label>` : ''}
     <div class="vtabs" role="tablist"><button role="tab" data-view="list" aria-selected="${VIEW() === 'list'}">Card list</button><button role="tab" data-view="binder" aria-selected="${VIEW() === 'binder'}">Binder pages</button></div>
-    ${VIEW() === 'binder' ? binderView(set, cards) : `<p class="hint">Tap a card to put it in your binder, tap again to take it out. The ⋯ button sets extra copies and your wishlist.</p>
+    ${VIEW() === 'binder' ? binderView(set, cards) : `<p class="hint">Tap a card's picture to add it to your collection, tap again to remove it. Tap the name under a card to see it large with its details.</p>
     ${list.length ? `<div class="grid">${list.map(c => cardTile(set, c)).join('')}</div>` : '<div class="empty">No cards match.</div>'}`}</div>`;
   window.scrollTo(0, scrollY);
 }
