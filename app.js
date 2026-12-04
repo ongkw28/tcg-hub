@@ -569,9 +569,9 @@ const cloud = (() => {
     loginScreen() {
       return `<section class="welcome">
         <div class="wfan" aria-hidden="true">
-          <img src="https://optcgapi.com/media/static/Card_Images/OP05-119.jpg" alt="">
+          <img src="https://optcgapi.com/media/static/Card_Images/EB04-061_p2.jpg" alt="">
           <img src="https://assets.tcgdex.net/en/sv/sv03.5/199/high.webp" alt="">
-          <img src="${HERO.lc[1]}" alt="">
+          <img src="https://cards.lorcast.io/card/digital/large/crd_4d10d4cd91454ff389318fd9a19a879f.avif?1755541640" alt="">
         </div>
         <div class="wbody">
           <img src="icon.svg" alt="" class="wlogo">
