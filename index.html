@@ -38,7 +38,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overflow-x:hidden}
 .seg2 button[aria-checked=true]{background:var(--ink);color:var(--page)}
 /* ---------- welcome / sign-in screen ---------- */
 .loginmode nav.tab,.loginmode .top{display:none}
-.login{max-width:400px;margin:8vh auto 0;display:flex;flex-direction:column;align-items:stretch;text-align:center;gap:12px}
+.login{max-width:400px;margin:7vh auto 0;display:flex;flex-direction:column;align-items:stretch;text-align:center;gap:12px}
 .llogo{width:84px;height:84px;margin:0 auto;border-radius:20px;box-shadow:0 10px 24px -10px #0007}
 .login h2{font-size:44px}
 .login .authf{max-width:none;margin:0}
@@ -47,6 +47,17 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overflow-x:hidden}
 .lrow{justify-content:space-between}.lrow button{flex:1}
 .linkb{border:0;background:none;text-decoration:underline;color:var(--ink);min-height:40px}
 .small{font-size:13px;margin:0}
+.marquee{position:fixed;inset:0;overflow:hidden;z-index:0;display:flex;flex-direction:column;justify-content:center;gap:18px;transform:rotate(-8deg) scale(1.25);pointer-events:none}
+.marquee::after{content:"";position:fixed;inset:-20%;background:radial-gradient(closest-side,var(--page) 30%,color-mix(in srgb,var(--page) 55%,transparent) 75%,color-mix(in srgb,var(--page) 30%,transparent))}
+.mrow{overflow:hidden}
+.mtrack{display:flex;gap:14px;width:max-content;animation:slide 70s linear infinite}
+.mrow.r2 .mtrack{animation-duration:90s;animation-direction:reverse}
+.mrow.r3 .mtrack{animation-duration:80s}
+.mtrack img{height:clamp(150px,22vh,230px);aspect-ratio:63/88;object-fit:cover;border-radius:8px;box-shadow:0 8px 18px -8px #000a}
+@keyframes slide{to{transform:translateX(-50%)}}
+@media(prefers-reduced-motion:reduce){.mtrack{animation:none}}
+.login{position:relative;z-index:1;background:color-mix(in srgb,var(--pocket) 92%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);padding:28px 24px;border-radius:18px;box-shadow:0 20px 50px -20px #0009;border:1px solid var(--line)}
+.loginmode .wrap{position:relative}
 /* ---------- dark mode ---------- */
 .themebtn{min-height:38px;padding:0 14px;font-size:14px}
 :root[data-theme=dark]{--page:#14171d;--pocket:#1d212a;--sleeve:#262b35;--ink:#e8ebf1;--mut:#9aa3b1;--line:#343b48;color-scheme:dark}
@@ -244,5 +255,5 @@ nav.tab button[aria-current=true]{color:var(--ink);box-shadow:inset 0 3px 0 var(
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=34"></script>
-<script src="app.js?v=35"></script>
+<script src="app.js?v=36"></script>
 </body></html>

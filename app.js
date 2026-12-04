@@ -567,7 +567,11 @@ const cloud = (() => {
     needsLogin() { return on && ready && !user && !S.settings.guest; },
     waiting() { return on && !ready; },
     loginScreen() {
-      return `<section class="login"><img src="icon.svg" alt="" class="llogo"><h2>TCG Hub</h2>
+      const pk = ['001','004','007','025','039','052','094','133','143','150','151','166','173','182','193','199','205'].map(n => `https://assets.tcgdex.net/en/sv/sv03.5/${n}/low.webp`);
+      const op = ['OP01-001','OP01-120','OP05-119','OP01-024','OP02-001','OP03-001','OP04-001','OP06-001','OP01-016','OP02-013','OP05-060','OP01-060'].map(id => `https://optcgapi.com/media/static/Card_Images/${id}.jpg`);
+      const row = (urls, cls) => `<div class="mrow ${cls}"><div class="mtrack">${[...urls, ...urls].map(u => `<img src="${u}" alt="" loading="lazy" onerror="this.remove()">`).join('')}</div></div>`;
+      const mixed = [...HERO.lc, ...HERO.lc, HERO.pk[1], HERO.op[0], ...HERO.lc, HERO.pk[0], HERO.op[1]];
+      return `<div class="marquee" aria-hidden="true">${row(pk, 'r1')}${row(mixed, 'r2')}${row(op, 'r3')}</div><section class="login"><img src="icon.svg" alt="" class="llogo"><h2>TCG Hub</h2>
         <p class="hint">Track your Pokémon, Lorcana and One Piece cards. Sign in to keep your collection on every device.</p>
         <button class="pri wide" id="gSign">Continue with Google</button>
         <div class="or"><span>or use email</span></div>
