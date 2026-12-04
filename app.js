@@ -152,7 +152,11 @@ const GAMES = {
       const s = await getJSON(`https://api.tcgdex.net/v2/${lang}/sets/${encodeURIComponent(id)}`);
       const alt = String(id).replace(/^([a-z]+)0(\d)/i, '$1$2').replace('.5', 'pt5');
       return (s.cards || []).map(c => {
-        const n = parseInt(c.localId, 10), fb = (isNaN(n) || lang !== 'en') ? '' : `https://images.pokemontcg.io/${alt}/${n}`;
+        const n = parseInt(c.localId, 10);
+        // Japanese cards with no TCGdex picture: fall back to Limitless TCG's card image
+        const jfb = lang === 'ja' && !isNaN(n) ? `https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/${id}/${id}_${n}_R_JP_LG.png` : '';
+        if (!c.image && jfb) return { id: c.id, n: c.localId, name: c.name, r: '', img: jfb, imgL: jfb, price: 0 };
+        const fb = (isNaN(n) || lang !== 'en') ? '' : `https://images.pokemontcg.io/${alt}/${n}`;
         return { id: c.id, n: c.localId, name: c.name, r: '', img: c.image ? c.image + '/low.webp' : (fb && fb + '.png'), imgL: c.image ? c.image + '/high.webp' : (fb && fb + '_hires.png'), price: 0 };
       });
     },
@@ -233,7 +237,8 @@ function collected(game) { const m = ownedBySet(); return S.tracked.filter(s => 
 
 async function loadCards(set, force) {
   const k = sk(set);
-  const stale = c => set.game === 'lc' && c && c.length && (c[0].v === undefined || c.some(x => /epic/i.test(x.r) && x.v === 'foil'));   // saved before cold foils existed
+  const stale = c => c && c.length && ((set.game === 'lc' && (c[0].v === undefined || c.some(x => /epic/i.test(x.r) && x.v === 'foil')))
+    || (set.game === 'pk' && set.lang === 'ja' && !c.some(x => x.img)));   // saved before the Japanese picture fallback   // saved before cold foils existed
   if (stale(cardsCache[k])) delete cardsCache[k];
   if (!force && cardsCache[k]) return cardsCache[k];
   if (!force) { const c = await idb.get('cards:' + k).catch(() => null); if (c && !stale(c)) { cardsCache[k] = c; if (GAMES[set.game].enrich && c.length && !c.some(x => x.r)) enrichSet(set, c); return c; } }
