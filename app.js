@@ -210,6 +210,7 @@ const sk = s => s.game + ':' + (s.lang === 'ja' ? 'ja:' : '') + s.id;
 const ck = (s, c) => sk(s) + ':' + c.id;
 const qty = (s, c) => S.own[ck(s, c)] || 0;
 const LBL = { en: 'English', ja: 'Japanese' };
+const gameLang = gk => (S.settings.langs && S.settings.langs[gk]) || 'en';
 
 // owned unique cards per set key, computed from S.own without loading card lists
 function ownedBySet() { const m = {}; for (const k in S.own) { const i = k.lastIndexOf(':'); const s = k.slice(0, i); m[s] = (m[s] || 0) + 1; } return m; }
@@ -315,10 +316,10 @@ const FLAG = {
 };
 const HOME_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg>';
 async function renderGame() {
-  const gk = ui.game, g = GAMES[gk], lang = ui.lang, key = gk + ':' + lang;
+  const gk = ui.game, g = GAMES[gk], lang = ui.lang = gameLang(gk), key = gk + ':' + lang;
   $('title').textContent = 'TCG Hub';
   const head = `<div class="ghead g-${gk}"><button data-go="games" class="homebtn" aria-label="Back to your collections">${HOME_ICON}<span>Home</span></button><h2>${g.name}</h2>
-    <div class="lang${lang === 'ja' ? ' ja' : ''}" role="tablist" aria-label="Card language">${g.langs.map(l => `<button role="tab" data-lang="${l}" aria-selected="${l === lang}">${FLAG[l]}${l === 'ja' ? 'Japanese' : 'English'}</button>`).join('')}</div></div>
+    <button class="langtag" data-p-go="settings" title="Change in Settings">${FLAG[lang]}${LBL[lang]}</button></div>
     <div class="row" style="margin:12px 0"><input id="sq" type="search" placeholder="Search ${LBL[lang]} ${g.name} sets${lang === 'ja' && gk === 'pk' ? ' (English or Japanese name)' : ''}" value="${esc(ui.setQ)}" aria-label="Search sets"></div>`;
   let sets = setsCache[key];
   if (!sets) {
@@ -483,7 +484,9 @@ async function renderList(kind) {
 function renderSettings() {
   $('title').textContent = 'More';
   const dark = S.settings.theme === 'dark';
-  $('view').innerHTML = `<h2>Appearance</h2><div class="seg2" role="radiogroup" aria-label="Appearance">
+  const langRows = Object.entries(GAMES).map(([gk, g]) => { const l = gameLang(gk);
+    return `<div class="lrow2"><b>${g.name}</b><div class="lang${l === 'ja' ? ' ja' : ''}" role="radiogroup" aria-label="${g.name} card language">${['en', 'ja'].map(x => `<button role="radio" data-setlang="${gk}:${x}" aria-selected="${l === x}" aria-checked="${l === x}">${FLAG[x]}${LBL[x]}</button>`).join('')}</div></div>`; }).join('');
+  $('view').innerHTML = `<h2>What you collect</h2><p class="hint">Choose English or Japanese for each game. Its sets and cards follow your choice.</p><div class="lrows">${langRows}</div><div style="height:24px"></div><h2>Appearance</h2><div class="seg2" role="radiogroup" aria-label="Appearance">
       <button role="radio" data-theme-set="light" aria-checked="${!dark}">Light</button><button role="radio" data-theme-set="dark" aria-checked="${dark}">Dark</button></div><div style="height:24px"></div>` + cloud.panel() + `
     <h2>Backup</h2><p class="hint">Export a backup file of your collection now and then. Without an account, this is also how you move your cards to another device.</p>
     <div class="row"><button class="pri" id="exp">Export backup</button><button id="imp">Import backup</button></div>
@@ -642,7 +645,7 @@ function startArc() {
     if (CHASE_OP_OK) list.push(CHASE.op[i % CHASE.op.length]);
   }
   el.innerHTML = list.map(u => `<img src="${u}" alt="" decoding="async" onerror="this.style.visibility='hidden'">`).join('');
-  const imgs = [...el.children], n = imgs.length, step = 6.4;   // degrees between neighbouring cards
+  const imgs = [...el.children], n = imgs.length, step = 5.6;   // degrees between neighbouring cards
   let pos = 0, last = 0, R = 900, paused = false, resume = null;
   const measure = () => { R = Math.max(760, el.clientWidth * 1.25); };
   const place = () => {
@@ -652,6 +655,7 @@ function startArc() {
       if (Math.abs(a) > 62) { if (im.style.opacity !== '0') im.style.opacity = 0; return; }
       const rad = a * Math.PI / 180, x = Math.sin(rad) * R, y = R - Math.cos(rad) * R;
       im.style.opacity = 1;
+      im.style.zIndex = 500 + Math.round(k * 10);   // each card sits on the one to its left, like a fanned hand
       im.style.transform = `translate(calc(-50% + ${x.toFixed(2)}px), ${y.toFixed(2)}px) rotate(${a.toFixed(3)}deg)`;
     });
   };
@@ -663,8 +667,8 @@ function startArc() {
   const release = (delay) => { clearTimeout(resume); resume = setTimeout(() => { paused = false; }, delay); };
   el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') hold(); });
   el.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') release(150); });
-  el.addEventListener('touchstart', hold, { passive: true });
-  el.addEventListener('touchend', () => release(2500), { passive: true });
+  el.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') { hold(); release(4000); } });   // a tap holds it briefly
+  ['pointerup', 'pointercancel'].forEach(t => el.addEventListener(t, e => { if (e.pointerType !== 'mouse') release(1500); }));
   const speed = 0.22;   // cards per second: a slow, steady rotation
   const tick = now => {
     if (!document.body.contains(el)) return;
@@ -709,6 +713,8 @@ document.body.classList.toggle('collapsed', !!S.settings.sideCollapsed);
 $('view').addEventListener('click', async e => {
   const t = e.target;
   const gm = t.closest('[data-game]'); if (gm) { ui.game = gm.dataset.game; ui.page = 'game'; ui.setQ = ''; render(); scrollTo(0, 0); return; }
+  const sl = t.closest('[data-setlang]'); if (sl) { const [gk, l] = sl.dataset.setlang.split(':'); S.settings.langs = Object.assign({}, S.settings.langs, { [gk]: l }); save(); renderSettings(); toast(`${GAMES[gk].name}: ${LBL[l]} cards`); return; }
+  const pg = t.closest('[data-p-go]'); if (pg) { ui.page = pg.dataset.pGo; render(); scrollTo(0, 0); return; }
   const th = t.closest('[data-theme-set]'); if (th) { S.settings.theme = th.dataset.themeSet; save(); applyTheme(); renderSettings(); return; }
   const fl = t.closest('[data-flip]'); if (fl) { flipBook(+fl.dataset.flip); return; }
   const vw = t.closest('[data-view]'); if (vw) { S.settings.view = vw.dataset.view; save(); renderSet(); return; }
