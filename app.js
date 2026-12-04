@@ -640,7 +640,7 @@ function startArc() {
       if (Math.abs(a) > 62) { if (im.style.opacity !== '0') im.style.opacity = 0; return; }
       const rad = a * Math.PI / 180, x = Math.sin(rad) * R, y = R - Math.cos(rad) * R;
       im.style.opacity = 1;
-      im.style.transform = `translate3d(calc(-50% + ${x.toFixed(1)}px), ${y.toFixed(1)}px, 0) rotate(${a.toFixed(2)}deg)`;
+      im.style.transform = `translate(calc(-50% + ${x.toFixed(2)}px), ${y.toFixed(2)}px) rotate(${a.toFixed(3)}deg)`;
     });
   };
   measure(); place();
