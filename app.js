@@ -568,11 +568,7 @@ const cloud = (() => {
     waiting() { return on && !ready; },
     loginScreen() {
       return `<section class="welcome">
-        <div class="wfan" aria-hidden="true">
-          <img src="https://optcgapi.com/media/static/Card_Images/EB04-061_p2.jpg" alt="">
-          <img src="https://assets.tcgdex.net/en/sv/sv03.5/199/high.webp" alt="">
-          <img src="https://cards.lorcast.io/card/digital/large/crd_4d10d4cd91454ff389318fd9a19a879f.avif?1755541640" alt="">
-        </div>
+        <div class="arc" id="arc" aria-hidden="true"></div>
         <div class="wbody">
           <img src="icon.svg" alt="" class="wlogo">
           <h2>TCG Hub</h2>
@@ -615,6 +611,40 @@ const cloud = (() => {
   };
 })();
 
+/* ---------- welcome screen: top chase cards turning slowly along an arc ---------- */
+const CHASE = {
+  pk: ['sv08.5/161', 'swsh7/215', 'sv03.5/199', 'sv08/238', 'swsh12.5/GG70'].map(p => { const [st, n] = p.split('/'); return `https://assets.tcgdex.net/en/${st.startsWith('swsh') ? 'swsh' : 'sv'}/${st}/${n}/high.webp`; }),
+  lc: ['crd_4d10d4cd91454ff389318fd9a19a879f.avif?1755541640', 'crd_0b928f0cd5d2473482e07a609205c26b.avif?1777688111', 'crd_77b92f4bb7d2460ea85b9d547cb8e72f.avif?1755541635',
+       'crd_6d3607ca39714e16869a708fb3484460.avif?1790278680', 'crd_69d9b22e10244e2fb65ffbdb5f99da83.avif?1755541566'].map(f => 'https://cards.lorcast.io/card/digital/large/' + f),
+  op: ['EB04-061_p2', 'OP05-119_p8', 'OP13-118_p3', 'OP17-118_p2', 'OP09-118_p2'].map(id => `https://optcgapi.com/media/static/Card_Images/${id}.jpg`)
+};
+const CHASE_OP_OK = false;
+let arcTimer = null;
+function startArc() {
+  const el = $('arc'); if (!el) return;
+  // Pokémon, Lorcana, One Piece, repeat. One Piece is left out while every available image of it is stamped "SAMPLE".
+  const games = CHASE_OP_OK ? ['pk', 'lc', 'op'] : ['pk', 'lc'];
+  const list = []; for (let i = 0; i < 5; i++) games.forEach(g => list.push(CHASE[g][i]));
+  el.innerHTML = list.map(u => `<img src="${u}" alt="" onerror="this.style.visibility='hidden'">`).join('');
+  const imgs = [...el.children], n = imgs.length, step = 13;   // degrees between cards
+  let pos = 0;
+  const place = () => {
+    const W = el.clientWidth, R = Math.max(700, W * 1.1);
+    imgs.forEach((im, i) => {
+      let k = ((i - pos) % n + n) % n; if (k > n / 2) k -= n;   // -7..7 around the top
+      const a = k * step, rad = a * Math.PI / 180;
+      const x = Math.sin(rad) * R, y = R - Math.cos(rad) * R;
+      im.style.transform = `translate(-50%,0) translate(${x}px,${y}px) rotate(${a}deg) scale(${k === 0 ? 1.08 : 1})`;
+      im.style.opacity = Math.abs(k) > 5 ? 0 : 1; im.style.zIndex = 20 - Math.abs(k);
+    });
+  };
+  place();
+  clearInterval(arcTimer);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  arcTimer = setInterval(() => { if (!document.body.contains(el)) { clearInterval(arcTimer); return; } pos = (pos + 1) % n; place(); }, 3500);
+  addEventListener('resize', place);
+}
+
 /* ---------- light / dark mode ---------- */
 function applyTheme() {
   const dark = S.settings.theme === 'dark';
@@ -630,7 +660,7 @@ function render() {
   document.body.classList.toggle('hubmode', ui.page === 'games');
   const gate = cloud.needsLogin() || cloud.waiting();
   document.body.classList.toggle('loginmode', gate);
-  if (gate) { $('view').innerHTML = cloud.waiting() ? '<p class="hint" style="text-align:center;margin-top:30vh">Loading…</p>' : cloud.loginScreen(); return; }
+  if (gate) { $('view').innerHTML = cloud.waiting() ? '<p class="hint" style="text-align:center;margin-top:30vh">Loading…</p>' : cloud.loginScreen(); startArc(); return; }
   if (ui.page === 'login') ui.page = 'games';
   ({ games: renderGames, game: renderGame, set: renderSet, missing: () => renderList('missing'), want: () => renderList('want'), settings: renderSettings })[ui.page]();
 }
