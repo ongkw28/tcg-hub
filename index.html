@@ -36,6 +36,17 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overflow-x:hidden}
 .seg2{display:inline-flex;border:1.5px solid var(--ink);border-radius:8px;overflow:hidden;margin-top:8px}
 .seg2 button{border:0;border-radius:0;min-width:96px;background:transparent}
 .seg2 button[aria-checked=true]{background:var(--ink);color:var(--page)}
+/* ---------- welcome / sign-in screen ---------- */
+.loginmode nav.tab,.loginmode .top{display:none}
+.login{max-width:400px;margin:8vh auto 0;display:flex;flex-direction:column;align-items:stretch;text-align:center;gap:12px}
+.llogo{width:84px;height:84px;margin:0 auto;border-radius:20px;box-shadow:0 10px 24px -10px #0007}
+.login h2{font-size:44px}
+.login .authf{max-width:none;margin:0}
+.wide{width:100%}
+.or{display:flex;align-items:center;gap:10px;color:var(--mut);font-size:13px}.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.lrow{justify-content:space-between}.lrow button{flex:1}
+.linkb{border:0;background:none;text-decoration:underline;color:var(--ink);min-height:40px}
+.small{font-size:13px;margin:0}
 /* ---------- dark mode ---------- */
 .themebtn{min-height:38px;padding:0 14px;font-size:14px}
 :root[data-theme=dark]{--page:#14171d;--pocket:#1d212a;--sleeve:#262b35;--ink:#e8ebf1;--mut:#9aa3b1;--line:#343b48;color-scheme:dark}
@@ -233,5 +244,5 @@ nav.tab button[aria-current=true]{color:var(--ink);box-shadow:inset 0 3px 0 var(
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=34"></script>
-<script src="app.js?v=34"></script>
+<script src="app.js?v=35"></script>
 </body></html>

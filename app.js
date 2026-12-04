@@ -530,7 +530,7 @@ async function cacheImages(sets) {
 const cloud = (() => {
   const cfg = window.FIREBASE_CONFIG, fb = window.firebase;
   const on = !!(cfg && fb);
-  let auth = null, db = null, user = null, ref = null, unsub = null, timer = null, status = '', applying = false;
+  let auth = null, db = null, user = null, ref = null, unsub = null, timer = null, status = '', applying = false, ready = !on;
   const pack = () => ({ tracked: S.tracked, own: S.own, want: S.want, updated: Date.now() });
   function merge(r) {   // first sign-in on a device: combine what's here with what's in the account
     const own = Object.assign({}, r.own || {});
@@ -546,8 +546,10 @@ const cloud = (() => {
     fb.initializeApp(cfg); auth = fb.auth(); db = fb.firestore();
     try { db.enablePersistence({ synchronizeTabs: true }).catch(() => {}); } catch (e) {}
     auth.onAuthStateChanged(async u => {
+      const first = !ready; ready = true;
       if (unsub) { unsub(); unsub = null; }
       user = u; ref = u ? db.collection('collections').doc(u.uid) : null;
+      if (first || (u && ui.page === 'login')) { if (u && ui.page === 'login') ui.page = 'games'; render(); }
       if (!u) { setStatus(''); if (ui.page === 'settings') renderSettings(); return; }
       setStatus('Syncing…');
       try {
@@ -562,6 +564,21 @@ const cloud = (() => {
   }
   let lastPushed = 0;
   return {
+    needsLogin() { return on && ready && !user && !S.settings.guest; },
+    waiting() { return on && !ready; },
+    loginScreen() {
+      return `<section class="login"><img src="icon.svg" alt="" class="llogo"><h2>TCG Hub</h2>
+        <p class="hint">Track your Pokémon, Lorcana and One Piece cards. Sign in to keep your collection on every device.</p>
+        <button class="pri wide" id="gSign">Continue with Google</button>
+        <div class="or"><span>or use email</span></div>
+        <form id="emailForm" class="authf"><input id="em" type="email" autocomplete="email" placeholder="Email" required>
+          <input id="pw" type="password" autocomplete="current-password" placeholder="Password (6+ characters)" minlength="6" required>
+          <button type="submit" class="wide">Sign in</button>
+          <div class="row lrow"><button type="button" id="signUp">Create account</button><button type="button" id="reset">Forgot password</button></div></form>
+        <p class="hint" id="authMsg"></p>
+        <button class="linkb" id="guest">Continue without an account</button>
+        <p class="hint small">Without an account, your cards stay on this device only. You can sign in later under More.</p></section>`;
+    },
     push() { if (!ref || applying) return; clearTimeout(timer); setStatus('Saving…');
       timer = setTimeout(() => { const p = pack(); lastPushed = p.updated; ref.set(p).then(() => setStatus('Synced')).catch(e => setStatus("Couldn't sync: " + e.message)); }, 800); },
     panel() {
@@ -582,7 +599,7 @@ const cloud = (() => {
         if (id === 'signIn') await auth.signInWithEmailAndPassword(em, pw);
         if (id === 'signUp') { if (!em || !pw || pw.length < 6) return msg('Enter an email and a password of at least 6 characters.'); await auth.createUserWithEmailAndPassword(em, pw); }
         if (id === 'reset') { if (!em) return msg('Type your email first, then tap Forgot password.'); await auth.sendPasswordResetEmail(em); msg('Password reset email sent to ' + em + '.'); }
-        if (id === 'signOut') { await auth.signOut(); toast('Signed out. Your cards stay on this device.'); }
+        if (id === 'signOut') { S.settings.guest = false; save(); await auth.signOut(); ui.page = 'login'; render(); toast('Signed out. Your cards stay on this device.'); }
       } catch (e) { msg(({ 'auth/invalid-credential': 'Wrong email or password.', 'auth/wrong-password': 'Wrong email or password.', 'auth/user-not-found': 'No account with that email. Tap Create account.', 'auth/email-already-in-use': 'That email already has an account. Tap Sign in.', 'auth/weak-password': 'Use a password of at least 6 characters.', 'auth/invalid-email': 'That email address looks wrong.' })[e.code] || e.message); }
     }
   };
@@ -601,6 +618,10 @@ applyTheme();
 function render() {
   document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-current', b.dataset.p === ui.page || ((ui.page === 'game' || ui.page === 'set') && b.dataset.p === 'games')));
   document.body.classList.toggle('hubmode', ui.page === 'games');
+  const gate = cloud.needsLogin() || cloud.waiting();
+  document.body.classList.toggle('loginmode', gate);
+  if (gate) { $('view').innerHTML = cloud.waiting() ? '<p class="hint" style="text-align:center;margin-top:30vh">Loading…</p>' : cloud.loginScreen(); return; }
+  if (ui.page === 'login') ui.page = 'games';
   ({ games: renderGames, game: renderGame, set: renderSet, missing: () => renderList('missing'), want: () => renderList('want'), settings: renderSettings })[ui.page]();
 }
 
@@ -643,6 +664,7 @@ $('view').addEventListener('click', async e => {
   if (t.id === 'refresh' && set) { t.disabled = true; t.textContent = 'Refreshing…'; try { await loadCards(set, true); toast('Prices updated'); } catch (err) { toast('Refresh failed — offline?'); } renderSet(); }
   if (t.id === 'offline' && set) { t.disabled = true; t.textContent = 'Saving…'; await cacheImages([set]); t.textContent = 'Saved ✓'; }
   if (['gSign', 'signUp', 'reset', 'signOut'].includes(t.id)) { cloud.act(t.id); return; }
+  if (t.id === 'guest') { S.settings.guest = true; save(); ui.page = 'games'; render(); return; }
   if (t.id === 'exp') exportData();
   if (t.id === 'imp') $('file').click();
   if (t.id === 'offAll') { t.disabled = true; await cacheImages(collected()); t.disabled = false; }
