@@ -102,6 +102,13 @@ body{padding-bottom:env(safe-area-inset-bottom)}
 .homebtn{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 14px 0 10px;border-radius:999px;border:0;background:#00000026;color:inherit;font-weight:700;align-self:flex-start}
 .homebtn svg{width:18px;height:18px}
 .langtag{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 14px;border-radius:999px;border:0;background:#00000026;color:inherit;font-weight:700;align-self:flex-end;margin-bottom:12px}
+.ghead.banner{position:relative;overflow:hidden;min-height:clamp(150px,22vw,220px);color:#fff;background:#14161c;align-items:flex-end;isolation:isolate}
+.bart{position:absolute;inset:0;z-index:-1;display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+.bart img{width:100%;height:100%;object-fit:cover;object-position:50% 24%;transform:scale(1.25);filter:saturate(1.1)}
+.ghead.banner::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#0b0d12e6 0%,#0b0d1299 38%,#0b0d1222 70%,#0b0d1255),linear-gradient(0deg,#0b0d12b3,transparent 55%)}
+.ghead.banner h2{text-shadow:0 2px 12px #000a;font-size:clamp(40px,7vw,64px)}
+.ghead.banner .langtag{background:#ffffff26;backdrop-filter:blur(6px)}
+@media(max-width:600px){.bart{grid-template-columns:repeat(3,minmax(0,1fr))}.bart img:nth-child(n+4){display:none}}
 /* ---------- settings: language per game ---------- */
 .lrows{display:flex;flex-direction:column;gap:10px;margin-top:8px;max-width:520px}
 .lrow2{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--pocket)}
@@ -336,5 +343,5 @@ label{display:block;font-size:14px;font-weight:600;margin:14px 0 6px}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=34"></script>
-<script src="app.js?v=50"></script>
+<script src="app.js?v=51"></script>
 </body></html>

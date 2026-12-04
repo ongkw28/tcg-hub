@@ -318,7 +318,9 @@ const HOME_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 async function renderGame() {
   const gk = ui.game, g = GAMES[gk], lang = ui.lang = gameLang(gk), key = gk + ':' + lang;
   $('title').textContent = 'TCG Hub';
-  const head = `<div class="ghead g-${gk}"><h2>${g.name}</h2>
+  // Pokémon banner: a panorama of full-art illustrations from the chase cards
+  const art = gk === 'pk' ? (lang === 'ja' ? [CHASE.pkja[3], CHASE.pkja[0], CHASE.pkja[7], CHASE.pkja[11], CHASE.pkja[5], CHASE.pkja[13]] : [CHASE.pk[1], CHASE.pk[5], CHASE.pk[0], CHASE.pk[3], CHASE.pk[11], CHASE.pk[6]]) : null;
+  const head = `<div class="ghead g-${gk}${art ? ' banner' : ''}">${art ? `<div class="bart" aria-hidden="true">${art.map(u => `<img src="${esc(u)}" alt="" onerror="this.style.visibility='hidden'">`).join('')}</div>` : ''}<h2>${g.name}</h2>
     <button class="langtag" data-p-go="settings" title="Change in Settings">${FLAG[lang]}${LBL[lang]}</button></div>
     <div class="row" style="margin:12px 0"><input id="sq" type="search" placeholder="Search ${LBL[lang]} ${g.name} sets${lang === 'ja' && gk === 'pk' ? ' (English or Japanese name)' : ''}" value="${esc(ui.setQ)}" aria-label="Search sets"></div>`;
   let sets = setsCache[key];
