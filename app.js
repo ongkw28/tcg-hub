@@ -270,7 +270,7 @@ function heroCard(gk) {
 function renderGames() {
   $('title').textContent = 'TCG Hub';
   const m = ownedBySet();
-  const fans = { pk: [CHASE.pk[2], CHASE.pk[0], CHASE.pkja[0]], lc: [CHASE.lc[1], CHASE.lc[0], CHASE.lc[4]], op: [CHASE.op[2], CHASE.op[0], CHASE.op[6]] };
+  const fans = { pk: [CHASE.pk[3], CHASE.pk[0], CHASE.pk[5]], lc: [CHASE.lc[1], CHASE.lc[0], CHASE.lc[4]], op: [CHASE.op[2], CHASE.op[0], CHASE.op[6]] };
   const tiles = Object.entries(GAMES).map(([gk, g]) => {
     const sets = collected(gk); let o = 0, v = 0;
     sets.forEach(s => { o += m[sk(s)] || 0; v += statFor(s).v; });
