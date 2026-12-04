@@ -109,6 +109,17 @@ body{padding-bottom:env(safe-area-inset-bottom)}
 .ghead.banner h2{text-shadow:0 2px 12px #000a;font-size:clamp(40px,7vw,64px)}
 .ghead.banner .langtag{background:#ffffff26;backdrop-filter:blur(6px)}
 @media(max-width:600px){.bart{grid-template-columns:repeat(3,minmax(0,1fr))}.bart img:nth-child(n+4){display:none}}
+.kinds{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+.kinds button{min-height:38px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--pocket);color:var(--mut);font-weight:700;font-size:14px}
+.kinds button[aria-selected=true]{background:var(--ink);color:var(--page);border-color:var(--ink)}
+.langtag{gap:10px;padding:6px 14px 6px 6px;min-height:46px;border-radius:14px;text-align:left}
+.lflag{width:34px;height:34px;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;background:#fff;box-shadow:0 0 0 2px #ffffff55}
+.lflag .fl{width:48px;height:34px;border-radius:0;box-shadow:none}
+.ltxt{display:flex;flex-direction:column;line-height:1.15;font-size:15px;font-weight:700}
+.ltxt small{font-size:11px;font-weight:600;opacity:.75;letter-spacing:.2px}
+.ghead.banner .langtag{background:#0b0d12a6;border:1px solid #ffffff33;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.ghead.banner::after{background:linear-gradient(90deg,#0b0d12f0 0%,#0b0d12b3 40%,#0b0d1233 72%,#0b0d1266),linear-gradient(0deg,#0b0d12cc,transparent 60%)!important}
+.ghead.banner h2{color:#fff;letter-spacing:-.5px}
 /* ---------- settings: language per game ---------- */
 .lrows{display:flex;flex-direction:column;gap:10px;margin-top:8px;max-width:520px}
 .lrow2{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--pocket)}
@@ -343,5 +354,5 @@ label{display:block;font-size:14px;font-weight:600;margin:14px 0 6px}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=34"></script>
-<script src="app.js?v=51"></script>
+<script src="app.js?v=52"></script>
 </body></html>

@@ -101,10 +101,24 @@ const JPEN_NAME = {
   'メガブレイブ': 'Mega Brave', 'メガシンフォニア': 'Mega Symphonia', 'インフェルノX': 'Inferno X', 'MEGAドリームex': 'MEGA Dream ex',
   'ムニキスゼロ': 'Nihil Zero', 'ニンジャスピナー': 'Ninja Spinner', 'アビスアイ': 'Abyss Eye', 'ストームエメラルダ': 'Storm Emeralda',
   '30th CELEBRATION': '30th Celebration', 'スタートデッキ100 バトルコレクション': 'Start Deck 100 Battle Collection', 'メガ プロモカード': 'Mega Promos',
-  '30th CELEBRATION プレミアムデッキセット エーフィ・ブラッキー': '30th Celebration Premium Deck Set: Espeon & Umbreon'
+  '30th CELEBRATION プレミアムデッキセット エーフィ・ブラッキー': '30th Celebration Premium Deck Set: Espeon & Umbreon',
+  'スターターセットMEGA メガゲンガーex': 'MEGA Starter Set Mega Gengar ex', 'スターターセットMEGA メガディアンシーex': 'MEGA Starter Set Mega Diancie ex'
 };
 // by set id, where TCGdex's Japanese name is wrong or ambiguous
 const JPEN_ID = { ADV1: 'Expansion Pack (ADV)', CP5: 'Mythical & Legendary Dream Shine Collection', CP6: '20th Anniversary' };
+// main expansions vs smaller products (starter decks, promos, special boxes)
+function setKind(gk, s) {
+  const id = String(s.id), nm = (s.name || '') + ' ' + (s.en || ''), n = s.total || s.all || 0;
+  if (gk === 'pk') {
+    if (/promo|プロモ|starter|スタート|スターター|deck|デッキ|box|ボックス|セット|energy|trainer kit|collection|コレクション|futsal|mcdonald|celebration/i.test(nm) && !/^(sv|s|sm|xy|bw)\d+a?$/i.test(id)) return 'other';
+    if (/^(me|sv|swsh|sm|xy|bw|dp|pl|hgss|ex|base|gym|neo|ecard)\d+(\.5)?$/i.test(id) && n >= 50) return 'main';
+    if (/^(M|SV|S|SM|XY|BW)\d+[a-zA-Z]?$/.test(id) && n >= 40) return 'main';
+    if (/^(PMCG|neo|E|ADV|PCG|L)\d/i.test(id) && n >= 40) return 'main';
+    return 'other';
+  }
+  if (gk === 'op') return /Starter/i.test(s.group || '') ? 'other' : 'main';
+  return /Main/i.test(s.group || '') ? 'main' : 'other';
+}
 const jpEnglish = s => { const id = String(s.id).toUpperCase(); if (/^CS/.test(id)) return ''; return JPEN_ID[id] || JPEN_NAME[s.name] || ''; };
 
 /* ---------- game adapters ---------- */
@@ -321,7 +335,7 @@ async function renderGame() {
   // Pokémon banner: a panorama of full-art illustrations from the chase cards
   const art = gk === 'pk' ? (lang === 'ja' ? [CHASE.pkja[3], CHASE.pkja[0], CHASE.pkja[7], CHASE.pkja[11], CHASE.pkja[5], CHASE.pkja[13]] : [CHASE.pk[1], CHASE.pk[5], CHASE.pk[0], CHASE.pk[3], CHASE.pk[11], CHASE.pk[6]]) : null;
   const head = `<div class="ghead g-${gk}${art ? ' banner' : ''}">${art ? `<div class="bart" aria-hidden="true">${art.map(u => `<img src="${esc(u)}" alt="" onerror="this.style.visibility='hidden'">`).join('')}</div>` : ''}<h2>${g.name}</h2>
-    <button class="langtag" data-p-go="settings" title="Change in Settings">${FLAG[lang]}${LBL[lang]}</button></div>
+    <button class="langtag" data-p-go="settings" title="Change in Settings"><span class="lflag">${FLAG[lang]}</span><span class="ltxt"><small>Collecting</small>${lang === 'ja' ? '日本語 Japanese' : 'English'}</span></button></div>
     <div class="row" style="margin:12px 0"><input id="sq" type="search" placeholder="Search ${LBL[lang]} ${g.name} sets${lang === 'ja' && gk === 'pk' ? ' (English or Japanese name)' : ''}" value="${esc(ui.setQ)}" aria-label="Search sets"></div>`;
   let sets = setsCache[key];
   if (!sets) {
@@ -332,7 +346,8 @@ async function renderGame() {
   if (ui.page !== 'game' || ui.game !== gk || ui.lang !== lang) return;
   const m = ownedBySet(), q = ui.setQ.toLowerCase();
   const tr = {}; S.tracked.forEach(s => tr[sk(s)] = s);
-  const list = sets.filter(s => !q || (s.name + ' ' + (s.en || '') + ' ' + s.code).toLowerCase().includes(q));
+  const kindF = ui.kind || 'main';
+  const list = sets.filter(s => (q || kindF === 'all' || (kindF === 'mine' ? m[sk({ game: gk, id: s.id, lang })] : setKind(gk, s) === kindF)) && (!q || (s.name + ' ' + (s.en || '') + ' ' + s.code).toLowerCase().includes(q)));
   let html = '', grp = null;
   for (const s of list) {
     if (s.group !== grp) { if (grp !== null) html += '</div>'; grp = s.group; html += `<h3 class="ghdr">${esc(grp || 'Sets')}</h3><div class="slist">`; }
@@ -343,7 +358,9 @@ async function renderGame() {
       <span class="sprog">${o ? `<b>${o}</b>${t ? ' of ' + t : ''}<span class="mbar"><i style="width:${p}%"></i></span>` : ''}</span></button>`;
   }
   if (grp !== null) html += '</div>';
-  $('view').innerHTML = head + (lang === 'ja' && LANGNOTE[gk] ? `<p class="hint">${LANGNOTE[gk]}</p>` : '') + (lang === 'ja' && gk === 'pk' ? '<p class="hint">Japanese prices are Cardmarket (€) converted to approx. USD.</p>' : '')
+  const kinds = [['main', 'Main sets'], ['other', 'Starter decks, promos & more'], ['mine', 'My sets'], ['all', 'Everything']];
+  const chips = `<div class="kinds" role="tablist" aria-label="Which sets">${kinds.map(([k, n]) => `<button role="tab" data-kind="${k}" aria-selected="${kindF === k}">${n}</button>`).join('')}</div>`;
+  $('view').innerHTML = head + chips + (lang === 'ja' && LANGNOTE[gk] ? `<p class="hint">${LANGNOTE[gk]}</p>` : '') + (lang === 'ja' && gk === 'pk' ? '<p class="hint">Japanese prices are Cardmarket (€) converted to approx. USD.</p>' : '')
     + (list.length ? html : '<div class="empty">No sets match.</div>');
 }
 
@@ -716,6 +733,7 @@ document.body.classList.toggle('collapsed', sideCollapsed());
 $('view').addEventListener('click', async e => {
   const t = e.target;
   const gm = t.closest('[data-game]'); if (gm) { ui.game = gm.dataset.game; ui.page = 'game'; ui.setQ = ''; render(); scrollTo(0, 0); return; }
+  const kd = t.closest('[data-kind]'); if (kd) { ui.kind = kd.dataset.kind; renderGame(); return; }
   const sl = t.closest('[data-setlang]'); if (sl) { const [gk, l] = sl.dataset.setlang.split(':'); S.settings.langs = Object.assign({}, S.settings.langs, { [gk]: l }); save(); renderSettings(); toast(`${GAMES[gk].name}: ${LBL[l]} cards`); return; }
   const pg = t.closest('[data-p-go]'); if (pg) { ui.page = pg.dataset.pGo; render(); scrollTo(0, 0); return; }
   const th = t.closest('[data-theme-set]'); if (th) { S.settings.theme = th.dataset.themeSet; save(); applyTheme(); renderSettings(); return; }
