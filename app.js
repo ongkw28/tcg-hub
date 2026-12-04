@@ -527,6 +527,16 @@ async function cacheImages(sets) {
   toast('Saved for offline');
 }
 
+/* ---------- light / dark mode ---------- */
+function applyTheme() {
+  const dark = S.settings.theme === 'dark';
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  const b = $('theme'); if (b) { b.textContent = dark ? 'Light mode' : 'Dark mode'; b.setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode'); }
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = dark ? '#14171d' : '#eef0f3';
+}
+$('theme').addEventListener('click', () => { S.settings.theme = S.settings.theme === 'dark' ? 'light' : 'dark'; save(); applyTheme(); });
+applyTheme();
+
 /* ---------- routing ---------- */
 function render() {
   document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-current', b.dataset.p === ui.page || ((ui.page === 'game' || ui.page === 'set') && b.dataset.p === 'games')));
