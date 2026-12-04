@@ -58,6 +58,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overflow-x:hidden}
 .wmsg{color:#ffd38a;font-size:14px;margin:0;min-height:1em}
 .wskip{border:0;background:none;color:#d4d8de;text-decoration:underline;font-weight:500;min-height:40px}
 .wsmall{color:#8d94a0;font-size:13px;margin:0}
+.outbtn{min-height:38px;padding:0 14px;font-size:14px}
 /* ---------- collections: one tile per game ---------- */
 .tcgs{display:grid;gap:16px}
 @media(min-width:820px){.tcgs{grid-template-columns:repeat(3,minmax(0,1fr))}}
@@ -258,7 +259,7 @@ nav.tab button[aria-current=true]{color:var(--ink);box-shadow:inset 0 3px 0 var(
 @media(prefers-reduced-motion:reduce){.binder{transition:none}}
 </style></head><body>
 <div class="wrap">
-  <div class="top"><span class="brand"><img src="icon.svg" alt="" width="34" height="34"><h1 id="title">TCG Hub</h1></span></div>
+  <div class="top"><span class="brand"><img src="icon.svg" alt="" width="34" height="34"><h1 id="title">TCG Hub</h1></span><button id="hdrOut" class="outbtn" hidden>Log out</button></div>
   <main id="view"></main>
 </div>
 
@@ -277,5 +278,5 @@ nav.tab button[aria-current=true]{color:var(--ink);box-shadow:inset 0 3px 0 var(
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=34"></script>
-<script src="app.js?v=45"></script>
+<script src="app.js?v=46"></script>
 </body></html>

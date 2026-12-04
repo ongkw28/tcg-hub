@@ -568,6 +568,8 @@ const cloud = (() => {
   }
   let lastPushed = 0;
   return {
+    signedIn() { return !!user; },
+    who() { return user ? (user.displayName || user.email || '') : ''; },
     needsLogin() { return on && ready && !user && !S.settings.guest; },
     waiting() { return on && !ready; },
     loginScreen() {
@@ -681,6 +683,7 @@ applyTheme();
 function render() {
   document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-current', b.dataset.p === ui.page || ((ui.page === 'game' || ui.page === 'set') && b.dataset.p === 'games')));
   document.body.classList.toggle('hubmode', ui.page === 'games');
+  const ob = $('hdrOut'); if (ob) { ob.hidden = !cloud.signedIn(); ob.title = cloud.who() ? 'Signed in as ' + cloud.who() : ''; }
   const gate = cloud.needsLogin() || cloud.waiting();
   document.body.classList.toggle('loginmode', gate);
   if (gate) { $('view').innerHTML = cloud.waiting() ? '<p class="hint" style="text-align:center;margin-top:30vh">Loading…</p>' : cloud.loginScreen(); startArc(); return; }
@@ -691,6 +694,7 @@ function render() {
 /* ---------- events ---------- */
 $('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; ui.page = b.dataset.p; ui.q = ''; render(); scrollTo(0, 0); });
 
+$('hdrOut').addEventListener('click', () => cloud.act('signOut'));
 $('view').addEventListener('click', async e => {
   const t = e.target;
   const gm = t.closest('[data-game]'); if (gm) { ui.game = gm.dataset.game; ui.page = 'game'; ui.setQ = ''; render(); scrollTo(0, 0); return; }
