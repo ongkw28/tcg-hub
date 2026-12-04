@@ -618,7 +618,7 @@ const CHASE = {
        'crd_6d3607ca39714e16869a708fb3484460.avif?1790278680', 'crd_69d9b22e10244e2fb65ffbdb5f99da83.avif?1755541566'].map(f => 'https://cards.lorcast.io/card/digital/large/' + f),
   op: ['EB04-061_p2', 'OP05-119_p8', 'OP13-118_p3', 'OP17-118_p2', 'OP09-118_p2'].map(id => `https://optcgapi.com/media/static/Card_Images/${id}.jpg`)
 };
-const CHASE_OP_OK = false;
+const CHASE_OP_OK = true;
 let arcTimer = null;
 function startArc() {
   const el = $('arc'); if (!el) return;
