@@ -305,14 +305,20 @@ function setIcon(gk, s) {
     const list = known ? [known] : s.thumbs;
     return `<span class="sico thumb"><img src="${esc(list[0])}" alt="" loading="lazy" data-id="${esc(s.id)}" data-code="${esc(String(s.code || '').slice(0, 5))}" data-c="${esc(JSON.stringify(list.slice(1)))}" onload="tcgThumbOk(this)" onerror="tcgThumbNext(this)"></span>`;
   }
+  if (safeUrl(s.logo)) return `<span class="slogo"><img src="${esc(s.logo)}" alt="" loading="lazy" onerror="this.parentNode.outerHTML='<span class=&quot;sico txt g-${gk}b&quot;>${esc(String(s.code || '').slice(0, 5))}</span>'"></span>`;
   if (safeUrl(s.icon)) return `<span class="sico"><img src="${esc(s.icon)}" alt="" onerror="this.parentNode.innerHTML='${esc(String(s.code || '').slice(0, 5))}'"></span>`;
   return `<span class="sico txt g-${gk}b">${esc(String(s.code || '?').replace(/^set_.*/, '?').slice(0, 5))}</span>`;
 }
+const FLAG = {
+  en: '<svg class="fl" viewBox="0 0 60 30" aria-hidden="true"><clipPath id="fc"><path d="M0 0h60v30H0z"/></clipPath><g clip-path="url(#fc)"><path d="M0 0h60v30H0z" fill="#012169"/><path d="M0 0l60 30M60 0 0 30" stroke="#fff" stroke-width="6"/><path d="M0 0l60 30M60 0 0 30" stroke="#C8102E" stroke-width="3"/><path d="M30 0v30M0 15h60" stroke="#fff" stroke-width="10"/><path d="M30 0v30M0 15h60" stroke="#C8102E" stroke-width="6"/></g></svg>',
+  ja: '<svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><path d="M0 0h60v40H0z" fill="#fff"/><circle cx="30" cy="20" r="12" fill="#BC002D"/></svg>'
+};
+const HOME_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg>';
 async function renderGame() {
   const gk = ui.game, g = GAMES[gk], lang = ui.lang, key = gk + ':' + lang;
   $('title').textContent = 'TCG Hub';
-  const head = `<div class="ghead g-${gk}"><button data-go="games" class="back">Home</button><h2>${g.name}</h2>
-    <div class="seg" role="tablist">${g.langs.map(l => `<button role="tab" data-lang="${l}" aria-selected="${l === lang}">${l === 'ja' ? 'Japanese' : 'English'}</button>`).join('')}</div></div>
+  const head = `<div class="ghead g-${gk}"><button data-go="games" class="homebtn" aria-label="Back to your collections">${HOME_ICON}<span>Home</span></button><h2>${g.name}</h2>
+    <div class="lang${lang === 'ja' ? ' ja' : ''}" role="tablist" aria-label="Card language">${g.langs.map(l => `<button role="tab" data-lang="${l}" aria-selected="${l === lang}">${FLAG[l]}${l === 'ja' ? 'Japanese' : 'English'}</button>`).join('')}</div></div>
     <div class="row" style="margin:12px 0"><input id="sq" type="search" placeholder="Search ${LBL[lang]} ${g.name} sets${lang === 'ja' && gk === 'pk' ? ' (English or Japanese name)' : ''}" value="${esc(ui.setQ)}" aria-label="Search sets"></div>`;
   let sets = setsCache[key];
   if (!sets) {
@@ -692,9 +698,14 @@ function render() {
 }
 
 /* ---------- events ---------- */
-$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; ui.page = b.dataset.p; ui.q = ''; render(); scrollTo(0, 0); });
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; closeMenu(); ui.page = b.dataset.p; ui.q = ''; render(); scrollTo(0, 0); });
 
 $('hdrOut').addEventListener('click', () => cloud.act('signOut'));
+const closeMenu = () => document.body.classList.remove('menuopen');
+$('menuBtn').addEventListener('click', () => document.body.classList.toggle('menuopen'));
+$('scrim').addEventListener('click', closeMenu);
+$('collapse').addEventListener('click', () => { S.settings.sideCollapsed = !S.settings.sideCollapsed; save(); document.body.classList.toggle('collapsed', !!S.settings.sideCollapsed); });
+document.body.classList.toggle('collapsed', !!S.settings.sideCollapsed);
 $('view').addEventListener('click', async e => {
   const t = e.target;
   const gm = t.closest('[data-game]'); if (gm) { ui.game = gm.dataset.game; ui.page = 'game'; ui.setQ = ''; render(); scrollTo(0, 0); return; }
@@ -709,7 +720,7 @@ $('view').addEventListener('click', async e => {
     const key = sk({ game: gk, id: s.id, lang });
     let tr = S.tracked.find(x => sk(x) === key);
     if (!tr) { tr = Object.assign({ game: gk, lang }, s); S.tracked.push(tr); save(); }
-    else Object.assign(tr, { en: s.en, icon: s.icon, group: s.group, thumbs: s.thumbs });
+    else Object.assign(tr, { en: s.en, icon: s.icon, logo: s.logo, group: s.group, thumbs: s.thumbs });
     ui.set = key; ui.page = 'set'; ui.q = ''; ui.filter = 'all'; ui.rarity = ''; render(); scrollTo(0, 0); return;
   }
   const tile = t.closest('.c');
