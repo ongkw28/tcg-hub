@@ -567,21 +567,27 @@ const cloud = (() => {
     needsLogin() { return on && ready && !user && !S.settings.guest; },
     waiting() { return on && !ready; },
     loginScreen() {
-      const pk = ['001','004','007','025','039','052','094','133','143','150','151','166','173','182','193','199','205'].map(n => `https://assets.tcgdex.net/en/sv/sv03.5/${n}/low.webp`);
-      const op = ['OP01-001','OP01-120','OP05-119','OP01-024','OP02-001','OP03-001','OP04-001','OP06-001','OP01-016','OP02-013','OP05-060','OP01-060'].map(id => `https://optcgapi.com/media/static/Card_Images/${id}.jpg`);
-      const row = (urls, cls) => `<div class="mrow ${cls}"><div class="mtrack">${[...urls, ...urls].map(u => `<img src="${u}" alt="" loading="lazy" onerror="this.remove()">`).join('')}</div></div>`;
-      const mixed = [...HERO.lc, ...HERO.lc, HERO.pk[1], HERO.op[0], ...HERO.lc, HERO.pk[0], HERO.op[1]];
-      return `<div class="marquee" aria-hidden="true">${row(pk, 'r1')}${row(mixed, 'r2')}${row(op, 'r3')}</div><section class="login"><img src="icon.svg" alt="" class="llogo"><h2>TCG Hub</h2>
-        <p class="hint">Track your Pokémon, Lorcana and One Piece cards. Sign in to keep your collection on every device.</p>
-        <button class="pri wide" id="gSign">Continue with Google</button>
-        <div class="or"><span>or use email</span></div>
-        <form id="emailForm" class="authf"><input id="em" type="email" autocomplete="email" placeholder="Email" required>
-          <input id="pw" type="password" autocomplete="current-password" placeholder="Password (6+ characters)" minlength="6" required>
-          <button type="submit" class="wide">Sign in</button>
-          <div class="row lrow"><button type="button" id="signUp">Create account</button><button type="button" id="reset">Forgot password</button></div></form>
-        <p class="hint" id="authMsg"></p>
-        <button class="linkb" id="guest">Continue without an account</button>
-        <p class="hint small">Without an account, your cards stay on this device only. You can sign in later under More.</p></section>`;
+      return `<section class="welcome">
+        <div class="wfan" aria-hidden="true">
+          <img src="https://optcgapi.com/media/static/Card_Images/OP05-119.jpg" alt="">
+          <img src="https://assets.tcgdex.net/en/sv/sv03.5/199/high.webp" alt="">
+          <img src="${HERO.lc[1]}" alt="">
+        </div>
+        <div class="wbody">
+          <img src="icon.svg" alt="" class="wlogo">
+          <h2>TCG Hub</h2>
+          <p class="wtag">Every card you own, every card you're chasing. Pokémon, Lorcana and One Piece in one place.</p>
+          <button class="wbtn g" id="gSign">Continue with Google</button>
+          <div class="or"><span>or</span></div>
+          <button class="wbtn" id="showEmail" aria-expanded="false">Sign in with email</button>
+          <form id="emailForm" class="authf" hidden><input id="em" type="email" autocomplete="email" placeholder="Email" required>
+            <input id="pw" type="password" autocomplete="current-password" placeholder="Password (6+ characters)" minlength="6" required>
+            <button type="submit" class="wbtn g">Sign in</button>
+            <div class="row lrow"><button type="button" class="wbtn" id="signUp">Create account</button><button type="button" class="wbtn" id="reset">Forgot password</button></div></form>
+          <p class="wmsg" id="authMsg"></p>
+          <button class="wskip" id="guest">Continue without an account</button>
+          <p class="wsmall">Without an account, your cards stay on this device only. You can sign in later under More.</p>
+        </div></section>`;
     },
     push() { if (!ref || applying) return; clearTimeout(timer); setStatus('Saving…');
       timer = setTimeout(() => { const p = pack(); lastPushed = p.updated; ref.set(p).then(() => setStatus('Synced')).catch(e => setStatus("Couldn't sync: " + e.message)); }, 800); },
@@ -668,6 +674,7 @@ $('view').addEventListener('click', async e => {
   if (t.id === 'refresh' && set) { t.disabled = true; t.textContent = 'Refreshing…'; try { await loadCards(set, true); toast('Prices updated'); } catch (err) { toast('Refresh failed — offline?'); } renderSet(); }
   if (t.id === 'offline' && set) { t.disabled = true; t.textContent = 'Saving…'; await cacheImages([set]); t.textContent = 'Saved ✓'; }
   if (['gSign', 'signUp', 'reset', 'signOut'].includes(t.id)) { cloud.act(t.id); return; }
+  if (t.id === 'showEmail') { const f = $('emailForm'); f.hidden = false; t.hidden = true; $('em').focus(); return; }
   if (t.id === 'guest') { S.settings.guest = true; save(); ui.page = 'games'; render(); return; }
   if (t.id === 'exp') exportData();
   if (t.id === 'imp') $('file').click();
