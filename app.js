@@ -324,6 +324,33 @@ function setIcon(gk, s) {
   if (safeUrl(s.icon)) return `<span class="sico"><img src="${esc(s.icon)}" alt="" onerror="this.parentNode.innerHTML='${esc(String(s.code || '').slice(0, 5))}'"></span>`;
   return `<span class="sico txt g-${gk}b">${esc(String(s.code || '?').replace(/^set_.*/, '?').slice(0, 5))}</span>`;
 }
+// Original night-scene banner (no characters): moonlit sky, hills, tower, mist and floating ghost-lights
+function sceneSVG() {
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const stars = Array.from({ length: 70 }, () => `<circle cx="${(rnd() * 1200).toFixed(0)}" cy="${(rnd() * 150).toFixed(0)}" r="${(rnd() * 1.4 + .3).toFixed(2)}" opacity="${(rnd() * .6 + .3).toFixed(2)}"/>`).join('');
+  const pines = (x0, y, n, h, fill) => Array.from({ length: n }, (_, i) => { const x = x0 + i * (14 + rnd() * 10), hh = h * (0.7 + rnd() * 0.5);
+    return `<path d="M${x} ${y} l${hh * .22} -${hh} l${hh * .22} ${hh}z" fill="${fill}"/>`; }).join('');
+  const wisps = [[180, 120, 0], [330, 160, 1.6], [520, 110, 3.1], [700, 150, 0.8], [860, 105, 2.3], [1040, 140, 4]].map(([x, y, d], i) =>
+    `<g class="wisp" style="animation-delay:-${d}s"><circle cx="${x}" cy="${y}" r="${14 + (i % 3) * 4}" fill="url(#glow)"/><circle cx="${x}" cy="${y}" r="${3 + (i % 2)}" fill="#e9dcff"/></g>`).join('');
+  return `<svg class="scene" viewBox="0 0 1200 260" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#090b24"/><stop offset=".55" stop-color="#2a1d58"/><stop offset="1" stop-color="#6b3f86"/></linearGradient>
+      <radialGradient id="moonglow"><stop offset="0" stop-color="#fff6d8" stop-opacity=".55"/><stop offset="1" stop-color="#fff6d8" stop-opacity="0"/></radialGradient>
+      <radialGradient id="glow"><stop offset="0" stop-color="#c9a8ff" stop-opacity=".95"/><stop offset=".45" stop-color="#9a6cff" stop-opacity=".45"/><stop offset="1" stop-color="#7b4dff" stop-opacity="0"/></radialGradient>
+      <filter id="blur"><feGaussianBlur stdDeviation="8"/></filter>
+    </defs>
+    <rect width="1200" height="260" fill="url(#sky)"/>
+    <g fill="#fff">${stars}</g>
+    <circle cx="960" cy="70" r="90" fill="url(#moonglow)"/><circle cx="960" cy="70" r="34" fill="#fff3cf"/><circle cx="948" cy="62" r="6" fill="#ecdcaa" opacity=".6"/><circle cx="972" cy="82" r="4" fill="#ecdcaa" opacity=".5"/>
+    <path d="M0 190 Q150 140 320 175 T640 165 T960 180 T1200 160 V260 H0z" fill="#3a2766"/>
+    <g fill="#2a1c4d"><path d="M760 172 h26 v-58 l-13 -18 l-13 18z"/><rect x="767" y="128" width="12" height="14" fill="#ffd98a" opacity=".85"/><path d="M752 172 h42 v6 h-42z"/></g>
+    <path d="M0 215 Q200 180 420 205 T860 200 T1200 190 V260 H0z" fill="#231843"/>
+    ${pines(30, 214, 9, 46, '#1a1233')}${pines(980, 204, 10, 52, '#1a1233')}
+    <g class="mist" filter="url(#blur)" fill="#d9c9ff" opacity=".18"><ellipse cx="300" cy="212" rx="260" ry="16"/><ellipse cx="850" cy="205" rx="300" ry="18"/></g>
+    ${wisps}
+    <path d="M0 238 Q300 222 600 236 T1200 230 V260 H0z" fill="#140d28"/>
+  </svg>`;
+}
 const FLAG = {
   en: '<svg class="fl" viewBox="0 0 60 30" aria-hidden="true"><clipPath id="fc"><path d="M0 0h60v30H0z"/></clipPath><g clip-path="url(#fc)"><path d="M0 0h60v30H0z" fill="#012169"/><path d="M0 0l60 30M60 0 0 30" stroke="#fff" stroke-width="6"/><path d="M0 0l60 30M60 0 0 30" stroke="#C8102E" stroke-width="3"/><path d="M30 0v30M0 15h60" stroke="#fff" stroke-width="10"/><path d="M30 0v30M0 15h60" stroke="#C8102E" stroke-width="6"/></g></svg>',
   ja: '<svg class="fl" viewBox="0 0 60 40" aria-hidden="true"><path d="M0 0h60v40H0z" fill="#fff"/><circle cx="30" cy="20" r="12" fill="#BC002D"/></svg>'
@@ -334,7 +361,7 @@ async function renderGame() {
   $('title').textContent = 'TCG Hub';
   // Pokémon banner: a panorama of full-art illustrations from the chase cards
   const art = gk === 'pk' ? (lang === 'ja' ? [CHASE.pkja[3], CHASE.pkja[0], CHASE.pkja[7], CHASE.pkja[11], CHASE.pkja[5], CHASE.pkja[13]] : [CHASE.pk[1], CHASE.pk[5], CHASE.pk[0], CHASE.pk[3], CHASE.pk[11], CHASE.pk[6]]) : null;
-  const head = `<div class="ghead g-${gk}${art ? ' banner' : ''}">${art ? `<div class="bart" aria-hidden="true">${art.map(u => `<img src="${esc(u)}" alt="" onerror="this.style.visibility='hidden'">`).join('')}</div>` : ''}<h2>${g.name}</h2>
+  const head = `<div class="ghead g-${gk}${art ? ' banner' : ''}">${art ? sceneSVG() : ''}<h2>${g.name}</h2>
     <button class="langtag" data-p-go="settings" title="Change in Settings"><span class="lflag">${FLAG[lang]}</span><span class="ltxt"><small>Collecting</small>${lang === 'ja' ? '日本語 Japanese' : 'English'}</span></button></div>
     <div class="row" style="margin:12px 0"><input id="sq" type="search" placeholder="Search ${LBL[lang]} ${g.name} sets${lang === 'ja' && gk === 'pk' ? ' (English or Japanese name)' : ''}" value="${esc(ui.setQ)}" aria-label="Search sets"></div>`;
   let sets = setsCache[key];

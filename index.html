@@ -120,6 +120,13 @@ body{padding-bottom:env(safe-area-inset-bottom)}
 .ghead.banner .langtag{background:#0b0d12a6;border:1px solid #ffffff33;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 .ghead.banner::after{background:linear-gradient(90deg,#0b0d12f0 0%,#0b0d12b3 40%,#0b0d1233 72%,#0b0d1266),linear-gradient(0deg,#0b0d12cc,transparent 60%)!important}
 .ghead.banner h2{color:#fff;letter-spacing:-.5px}
+.scene{position:absolute;inset:0;width:100%;height:100%;z-index:-2}
+.ghead.banner::after{background:linear-gradient(90deg,#090b24cc 0%,#090b2466 40%,transparent 70%)!important}
+@media(prefers-reduced-motion:no-preference){
+ .scene .wisp{animation:bob 7s ease-in-out infinite;transform-box:fill-box}
+ @keyframes bob{0%,100%{transform:translate(0,0)}25%{transform:translate(10px,-8px)}50%{transform:translate(18px,2px)}75%{transform:translate(6px,8px)}}
+ .scene .mist{animation:drift 30s ease-in-out infinite alternate}
+ @keyframes drift{to{transform:translateX(60px)}}}
 /* ---------- settings: language per game ---------- */
 .lrows{display:flex;flex-direction:column;gap:10px;margin-top:8px;max-width:520px}
 .lrow2{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--pocket)}
@@ -354,5 +361,5 @@ label{display:block;font-size:14px;font-weight:600;margin:14px 0 6px}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=34"></script>
-<script src="app.js?v=52"></script>
+<script src="app.js?v=53"></script>
 </body></html>
