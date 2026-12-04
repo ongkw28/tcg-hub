@@ -42,7 +42,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overflow-x:hidden}
 .loginmode .wrap{max-width:none;padding:0}
 .welcome{min-height:100vh;color:#eef0f4;text-align:center;padding:56px 20px 40px;
   background:radial-gradient(900px 500px at 50% 18%,#3a2f7a 0%,transparent 60%),radial-gradient(700px 500px at 12% 62%,#7a1a24 0%,transparent 60%),radial-gradient(700px 500px at 88% 55%,#7a5a08 0%,transparent 60%),#111318}
-.arc{position:relative;height:clamp(250px,38vh,370px);margin:0 -20px 18px;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent)}
+.arc{position:relative;height:clamp(250px,38vh,370px);margin:0 -20px 18px;overflow:hidden;touch-action:pan-y;cursor:default;-webkit-mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent)}
 .arc img{position:absolute;left:50%;top:18px;width:clamp(120px,15vw,170px);aspect-ratio:63/88;object-fit:cover;border-radius:10px;box-shadow:0 18px 36px -16px #000d;transform-origin:50% 50%;will-change:transform;backface-visibility:hidden}
 @media(prefers-reduced-motion:reduce){.arc img{transition:none}}
 .wbody{max-width:380px;margin:0 auto;display:flex;flex-direction:column;gap:12px;align-items:stretch}
@@ -255,5 +255,5 @@ nav.tab button[aria-current=true]{color:var(--ink);box-shadow:inset 0 3px 0 var(
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=34"></script>
-<script src="app.js?v=41"></script>
+<script src="app.js?v=42"></script>
 </body></html>

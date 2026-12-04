@@ -612,48 +612,55 @@ const cloud = (() => {
 })();
 
 /* ---------- welcome screen: top chase cards turning slowly along an arc ---------- */
+// Chase catalogue: Pokémon full arts (English and Japanese), Lorcana Iconic and Enchanted, One Piece manga rares.
 const CHASE = {
-  pk: ['sv08.5/161', 'swsh7/215', 'sv03.5/199', 'sv08/238', 'swsh12.5/GG70'].map(p => { const [st, n] = p.split('/'); return `https://assets.tcgdex.net/en/${st.startsWith('swsh') ? 'swsh' : 'sv'}/${st}/${n}/high.webp`; }),
-  lc: ['crd_4d10d4cd91454ff389318fd9a19a879f.avif?1755541640', 'crd_0b928f0cd5d2473482e07a609205c26b.avif?1777688111', 'crd_77b92f4bb7d2460ea85b9d547cb8e72f.avif?1755541635',
-       'crd_6d3607ca39714e16869a708fb3484460.avif?1790278680', 'crd_69d9b22e10244e2fb65ffbdb5f99da83.avif?1755541566'].map(f => 'https://cards.lorcast.io/card/digital/large/' + f),
-  op: ['EB04-061_p2', 'OP05-119_p8', 'OP13-118_p3', 'OP17-118_p2', 'OP09-118_p2'].map(id => `https://optcgapi.com/media/static/Card_Images/${id}.jpg`)
+  pk: ["en/sv/sv08.5/161", "en/swsh/swsh7/215", "en/sv/sv03.5/199", "en/sv/sv08/238", "en/sv/sv04.5/234", "en/sv/sv06/214", "en/sv/sv08.5/156", "en/sv/sv08.5/155", "en/swsh/swsh7/218", "en/swsh/swsh8/271", "en/sv/sv03.5/205", "en/sv/sv07/170", "en/sv/sv03/223", "en/sv/sv02/269", "en/sv/sv08.5/167", "en/swsh/swsh11/186", "en/swsh/swsh10/186", "en/sv/sv05/205", "en/sv/sv09/184", "en/swsh/swsh12/196", "en/sv/sv03.5/200", "en/sv/sv03.5/202", "en/sv/sv04.5/232", "en/sv/sv06/211"].map(p => `https://assets.tcgdex.net/${p}/high.webp`),
+  pkja: ["ja/SV/SV2a/201", "ja/SV/SV2a/205", "ja/SV/SV2a/206", "ja/SV/SV8a/217", "ja/SV/SV8a/212", "ja/S/S12a/262", "ja/S/S12a/261", "ja/SV/SV4a/349", "ja/SV/SV9/120", "ja/SV/SV7a/090", "ja/SV/SV10/120", "ja/SV/SV6a/087", "ja/SV/SV5a/090", "ja/SV/SV8/134", "ja/SV/SV2a/200", "ja/SV/SV8a/218", "ja/SV/SV4a/348"].map(p => `https://assets.tcgdex.net/${p}/high.webp`),
+  lc: ["crd_4d10d4cd91454ff389318fd9a19a879f.avif?1755541640", "crd_0b928f0cd5d2473482e07a609205c26b.avif?1777688111", "crd_77b92f4bb7d2460ea85b9d547cb8e72f.avif?1755541635", "crd_6d3607ca39714e16869a708fb3484460.avif?1790278680", "crd_69d9b22e10244e2fb65ffbdb5f99da83.avif?1755541566", "crd_063394f93893493ab04808e6d7247926.avif?1783191012", "crd_5b53a4c5b3854ab0ba71dd388aaa0d9f.avif?1761766937", "crd_4811e7317e3149db966bab69151147cc.avif?1777688117", "crd_dadb6d9a8ac54b6c8caad9225f07afa8.avif?1783191005", "crd_b73d08030c9646ab8a227158b8e453d4.avif?1770260310", "crd_40a3f6d8de604ff085fa5629597780a3.avif?1770260304", "crd_4656262d1cbc478aab92978dc7729663.avif?1761766942", "crd_53e52ad2780c40559d8ee63fe8e47192.avif?1790278658", "crd_cbc18e77d7ec4d50bf19650a9a559686.avif?1709690747"].map(f => 'https://cards.lorcast.io/card/digital/large/' + f),
+  op: ["OP09-118_p2", "EB02-061_p2", "OP05-119_r2", "OP05-119_p2", "OP09-119_p2", "OP06-118_r1", "OP01-016_p8", "OP06-119_p3", "OP06-118_p2", "OP09-093_p2", "OP09-004_p2", "EB01-006_p2", "OP07-051_p2", "OP01-120_p2"].map(id => `https://optcgapi.com/media/static/Card_Images/${id}.jpg`)
 };
 const CHASE_OP_OK = true;
-CHASE.pkja = ['SV/SV2a/201', 'SV/SV8a/217', 'SV/SV4a/349', 'S/S12a/262', 'SV/SV7a/090'].map(p => `https://assets.tcgdex.net/ja/${p}/high.webp`);
 let arcRAF = null;
 function startArc() {
   const el = $('arc'); if (!el) return;
   // pattern: Pokémon, Lorcana, One Piece, repeat; Pokémon alternates English and Japanese
-  const list = [];
-  for (let i = 0; i < 10; i++) {
-    list.push(i % 2 ? CHASE.pkja[(i >> 1) % 5] : CHASE.pk[(i >> 1) % 5], CHASE.lc[i % 5]);
-    if (CHASE_OP_OK) list.push(CHASE.op[i % 5]);
+  const list = [], rounds = 16;
+  for (let i = 0; i < rounds; i++) {
+    list.push(i % 2 ? CHASE.pkja[(i >> 1) % CHASE.pkja.length] : CHASE.pk[(i >> 1) % CHASE.pk.length], CHASE.lc[i % CHASE.lc.length]);
+    if (CHASE_OP_OK) list.push(CHASE.op[i % CHASE.op.length]);
   }
-  el.innerHTML = list.map(u => `<img src="${u}" alt="" decoding="async" onerror="this.style.visibility='hidden'">`).join('');
+  el.innerHTML = list.map(u => `<img src="${u}" alt="" decoding="async" loading="lazy" onerror="this.style.visibility='hidden'">`).join('');
   const imgs = [...el.children], n = imgs.length, step = 8.5;   // degrees between neighbouring cards
-  let pos = 0, last = performance.now(), R = 900;
+  let pos = 0, last = 0, R = 900, paused = false, resume = null;
   const measure = () => { R = Math.max(760, el.clientWidth * 1.25); };
   const place = () => {
     imgs.forEach((im, i) => {
       let k = ((i - pos) % n + n) % n; if (k > n / 2) k -= n;
       const a = k * step;
-      if (Math.abs(a) > 60) { im.style.opacity = 0; return; }
+      if (Math.abs(a) > 62) { if (im.style.opacity !== '0') im.style.opacity = 0; return; }
       const rad = a * Math.PI / 180, x = Math.sin(rad) * R, y = R - Math.cos(rad) * R;
       im.style.opacity = 1;
-      im.style.zIndex = 100 - Math.round(Math.abs(k) * 4);
       im.style.transform = `translate3d(calc(-50% + ${x.toFixed(1)}px), ${y.toFixed(1)}px, 0) rotate(${a.toFixed(2)}deg)`;
     });
   };
   measure(); place();
   cancelAnimationFrame(arcRAF);
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const speed = 0.22;   // cards per second: a slow, steady glide
+  // hovering or touching the carousel holds it still on the cards you're looking at
+  const hold = () => { paused = true; clearTimeout(resume); };
+  const release = (delay) => { clearTimeout(resume); resume = setTimeout(() => { paused = false; }, delay); };
+  el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') hold(); });
+  el.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') release(150); });
+  el.addEventListener('touchstart', hold, { passive: true });
+  el.addEventListener('touchend', () => release(2500), { passive: true });
+  const speed = 0.22;   // cards per second: a slow, steady rotation
   const tick = now => {
     if (!document.body.contains(el)) return;
-    pos = (pos + (now - last) / 1000 * speed) % n; last = now; place();
+    const dt = last ? Math.min(0.1, (now - last) / 1000) : 0; last = now;
+    if (!paused) { pos = (pos + dt * speed) % n; place(); }
     arcRAF = requestAnimationFrame(tick);
   };
-  arcRAF = requestAnimationFrame(t => { last = t; tick(t); });
+  arcRAF = requestAnimationFrame(tick);
   addEventListener('resize', () => { measure(); place(); });
 }
 
