@@ -301,7 +301,7 @@ function setIcon(gk, s) {
     const list = known ? [known] : s.thumbs;
     return `<span class="sico thumb"><img src="${esc(list[0])}" alt="" loading="lazy" data-id="${esc(s.id)}" data-code="${esc(String(s.code || '').slice(0, 5))}" data-c="${esc(JSON.stringify(list.slice(1)))}" onload="tcgThumbOk(this)" onerror="tcgThumbNext(this)"></span>`;
   }
-  if (safeUrl(s.icon)) return `<span class="sico"><img src="${esc(s.icon)}" alt="" loading="lazy" onerror="this.parentNode.innerHTML='${esc(String(s.code || '').slice(0, 5))}'"></span>`;
+  if (safeUrl(s.icon)) return `<span class="sico"><img src="${esc(s.icon)}" alt="" onerror="this.parentNode.innerHTML='${esc(String(s.code || '').slice(0, 5))}'"></span>`;
   return `<span class="sico txt g-${gk}b">${esc(String(s.code || '?').replace(/^set_.*/, '?').slice(0, 5))}</span>`;
 }
 async function renderGame() {
@@ -629,8 +629,8 @@ function startArc() {
     list.push(i % 2 ? CHASE.pkja[(i >> 1) % CHASE.pkja.length] : CHASE.pk[(i >> 1) % CHASE.pk.length], CHASE.lc[i % CHASE.lc.length]);
     if (CHASE_OP_OK) list.push(CHASE.op[i % CHASE.op.length]);
   }
-  el.innerHTML = list.map(u => `<img src="${u}" alt="" decoding="async" loading="lazy" onerror="this.style.visibility='hidden'">`).join('');
-  const imgs = [...el.children], n = imgs.length, step = 8.5;   // degrees between neighbouring cards
+  el.innerHTML = list.map(u => `<img src="${u}" alt="" decoding="async" onerror="this.style.visibility='hidden'">`).join('');
+  const imgs = [...el.children], n = imgs.length, step = 6.4;   // degrees between neighbouring cards
   let pos = 0, last = 0, R = 900, paused = false, resume = null;
   const measure = () => { R = Math.max(760, el.clientWidth * 1.25); };
   const place = () => {
