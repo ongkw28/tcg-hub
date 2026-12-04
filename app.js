@@ -318,7 +318,7 @@ const HOME_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 async function renderGame() {
   const gk = ui.game, g = GAMES[gk], lang = ui.lang = gameLang(gk), key = gk + ':' + lang;
   $('title').textContent = 'TCG Hub';
-  const head = `<div class="ghead g-${gk}"><button data-go="games" class="homebtn" aria-label="Back to your collections">${HOME_ICON}<span>Home</span></button><h2>${g.name}</h2>
+  const head = `<div class="ghead g-${gk}"><h2>${g.name}</h2>
     <button class="langtag" data-p-go="settings" title="Change in Settings">${FLAG[lang]}${LBL[lang]}</button></div>
     <div class="row" style="margin:12px 0"><input id="sq" type="search" placeholder="Search ${LBL[lang]} ${g.name} sets${lang === 'ja' && gk === 'pk' ? ' (English or Japanese name)' : ''}" value="${esc(ui.setQ)}" aria-label="Search sets"></div>`;
   let sets = setsCache[key];
@@ -708,8 +708,9 @@ $('hdrOut').addEventListener('click', () => cloud.act('signOut'));
 const closeMenu = () => document.body.classList.remove('menuopen');
 $('menuBtn').addEventListener('click', () => document.body.classList.toggle('menuopen'));
 $('scrim').addEventListener('click', closeMenu);
-$('collapse').addEventListener('click', () => { S.settings.sideCollapsed = !S.settings.sideCollapsed; save(); document.body.classList.toggle('collapsed', !!S.settings.sideCollapsed); });
-document.body.classList.toggle('collapsed', !!S.settings.sideCollapsed);
+const sideCollapsed = () => S.settings.sideCollapsed !== false;   // collapsed unless the person opened it
+$('collapse').addEventListener('click', () => { S.settings.sideCollapsed = !sideCollapsed(); save(); document.body.classList.toggle('collapsed', sideCollapsed()); });
+document.body.classList.toggle('collapsed', sideCollapsed());
 $('view').addEventListener('click', async e => {
   const t = e.target;
   const gm = t.closest('[data-game]'); if (gm) { ui.game = gm.dataset.game; ui.page = 'game'; ui.setQ = ''; render(); scrollTo(0, 0); return; }
