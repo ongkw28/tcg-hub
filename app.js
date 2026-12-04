@@ -321,7 +321,24 @@ window.tcgThumbNext = img => {
   THUMB[id] = ''; try { localStorage.setItem('tcghub-thumbs2', JSON.stringify(THUMB)); } catch (e) {}
   const box = img.parentNode; box.className = 'sico txt g-pkb'; box.textContent = img.dataset.code;
 };
+// Japanese set logos from Serebii.net (used with Serebii's permission); file names where Serebii's naming differs
+const SEREBII_LOGO = { SV9a: 'hotairarena', SV3a: 'ragingsurf', S7D: 'skyscrapingperfect', S6K: 'jetblackpoltergeist', S5a: 'matchlessfighter',
+  S4: 'astonishingvolttackle', S3a: 'legendarybeat', S2: 'rebelliousclash', SM10b: 'skylegend', SM8: 'explosiveimpact', SM7: 'charismaofthewreckedsky',
+  SM5p: 'ultraforces', 'SM5+': 'ultraforces', SM4S: 'awakeninghero', SM4A: 'ultradimensionalbeast', SM3N: 'light-devouringdarkness',
+  SM3H: 'didyouseethefightingrainbow', SM2p: 'beyondanewchallenge', 'sm2+': 'beyondanewchallenge', SM1p: 'sunmoonstrengtheningpack',
+  'SM1+': 'sunmoonstrengtheningpack', XY10: 'awakeningpsychicchampion', XY9: 'rageofthetornheavens', CP4: 'premiumchampionpackexmbreak',
+  XY7: 'bandedring', CP2: 'legendaryshinycollection', BW6b: 'iceburn', BW6a: 'freezeshock', L3: 'bigsummitclash', SMP2: 'greatdetectivepikachu',
+  SM6: 'forbiddenlightjp', 'SM3+': 'shininglegend', S10b: 'pokemongoxpokemoncardgame', SV11W: 'whiteflare-jp', SV11B: 'blackbolt-jp',
+  M6a: '30thcelebrationjapan', M7: 'auraseeker' };
+const logoSlug = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
+const jpLogo = s => { const f = SEREBII_LOGO[s.id] || (s.en ? logoSlug(s.en) : ''); return f ? `https://www.serebii.net/card/logo/${f}.png` : ''; };
+const JSYM = {};
+window.tcgSymHtml = id => { const s = JSYM[id]; return `<span class="sico jsym"><img src="https://s3.limitlesstcg.com/sets/jp/${esc(id)}.png" alt="" loading="lazy" onerror="this.parentNode.outerHTML=window.tcgThumbHtml(this.dataset.k)" data-k="${esc(id)}"></span>`; };
 function setIcon(gk, s) {
+  if (gk === 'pk' && (s.lang === 'ja' || s.thumbs) && jpLogo(s)) {
+    if (s.thumbs) THUMBSRC[s.id] = s;
+    return `<span class="slogo"><img src="${esc(jpLogo(s))}" alt="" loading="lazy" referrerpolicy="no-referrer" data-k="${esc(s.id)}" onerror="this.parentNode.outerHTML=window.tcgSymHtml(this.dataset.k)"></span>`;
+  }
   // Japanese Pokémon sets: the set symbol from Limitless TCG, else a card thumbnail, else the code
   if (gk === 'pk' && (s.lang === 'ja' || s.thumbs)) {
     if (s.thumbs) THUMBSRC[s.id] = s;
@@ -560,7 +577,7 @@ function renderSettings() {
     <div class="row"><button id="offAll">Save all my sets offline</button></div><p class="prog" id="prog"></p>
     <h2 style="margin-top:24px">Prices</h2><p class="hint">TCGplayer market prices (USD). Japanese Pokémon: Cardmarket (€) converted to approx. USD.</p>
     <div class="row"><button id="refAll">Refresh all prices</button></div>
-    <p class="hint" style="margin-top:28px">Card data from TCGdex, Lorcast and OPTCG API. Not affiliated with The Pokémon Company, Disney, Ravensburger or Bandai.</p>`;
+    <p class="hint" style="margin-top:28px">Card data from TCGdex, Lorcast and OPTCG API. Japanese Pokémon set logos courtesy of Serebii.net; set symbols and extra Japanese card images from Limitless TCG. Not affiliated with The Pokémon Company, Disney, Ravensburger or Bandai.</p>`;
 }
 
 /* ---------- card detail sheet ---------- */
