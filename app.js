@@ -270,17 +270,21 @@ function heroCard(gk) {
 function renderGames() {
   $('title').textContent = 'TCG Hub';
   const m = ownedBySet();
-  const rows = Object.entries(GAMES).map(([gk, g]) => {
+  const fans = { pk: [CHASE.pk[2], CHASE.pk[0], CHASE.pkja[0]], lc: [CHASE.lc[1], CHASE.lc[0], CHASE.lc[4]], op: [CHASE.op[2], CHASE.op[0], CHASE.op[6]] };
+  const tiles = Object.entries(GAMES).map(([gk, g]) => {
     const sets = collected(gk); let o = 0, v = 0;
     sets.forEach(s => { o += m[sk(s)] || 0; v += statFor(s).v; });
-    return `<button class="pick" data-game="${gk}" style="--g:${g.color}">
-      <span class="pimg"><img src="${esc(heroCard(gk))}" alt="" onerror="this.style.visibility='hidden'"></span>
-      <span class="ptxt"><span class="pname">${g.name}</span>
-        <span class="pstat">${o ? `${o.toLocaleString()} card${o === 1 ? '' : 's'} collected across ${sets.length} set${sets.length === 1 ? '' : 's'}${v ? `, worth ${money(v)}` : ''}` : 'Nothing collected yet'}</span></span>
-      <span class="pgo" aria-hidden="true">Open</span></button>`;
+    const en = sets.filter(s => s.lang !== 'ja').length, ja = sets.length - en;
+    return `<button class="tcg t-${gk}" data-game="${gk}" aria-label="Open ${g.name}">
+      <span class="tfan" aria-hidden="true">${fans[gk].map(u => `<img src="${esc(u)}" alt="" onerror="this.style.visibility='hidden'">`).join('')}</span>
+      <span class="tinfo">
+        <span class="tname">${g.name}</span>
+        <span class="tnums">${o ? `<span><b>${o.toLocaleString()}</b> cards</span><span><b>${sets.length}</b> set${sets.length === 1 ? '' : 's'}</span>${v ? `<span><b>${money(v)}</b> value</span>` : ''}` : '<span>Nothing collected yet</span>'}</span>
+        <span class="tlang"><span${en ? ' class="on"' : ''}>English${en ? ' ' + en : ''}</span><span${ja ? ' class="on"' : ''}>Japanese${ja ? ' ' + ja : ''}</span></span>
+      </span></button>`;
   }).join('');
-  $('view').innerHTML = `<section class="hubhead"><h2>Which collection?</h2><p class="hubsum">Choose a trading card game to see your sets and cards.</p></section>
-    <div class="picks">${rows}</div>`;
+  $('view').innerHTML = `<section class="hubhead"><h2>Your collections</h2><p class="hubsum">Pick a game to see its sets and tick off your cards.</p></section>
+    <div class="tcgs">${tiles}</div>`;
   S.tracked.filter(s => !cardsCache[sk(s)]).forEach(s => idb.get('cards:' + sk(s)).then(c => { if (c) { cardsCache[sk(s)] = c; if (ui.page === 'games') renderGames(); } }).catch(() => {}));
 }
 

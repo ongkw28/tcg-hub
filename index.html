@@ -58,6 +58,28 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overflow-x:hidden}
 .wmsg{color:#ffd38a;font-size:14px;margin:0;min-height:1em}
 .wskip{border:0;background:none;color:#d4d8de;text-decoration:underline;font-weight:500;min-height:40px}
 .wsmall{color:#8d94a0;font-size:13px;margin:0}
+/* ---------- collections: one tile per game ---------- */
+.tcgs{display:grid;gap:16px}
+@media(min-width:820px){.tcgs{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.tcg{position:relative;display:flex;flex-direction:column;padding:0;border:0;border-radius:18px;overflow:hidden;text-align:left;color:#fff;min-height:250px;isolation:isolate;
+  box-shadow:0 18px 40px -22px #000c;transition:transform .2s ease}
+@media(hover:hover){.tcg:hover{transform:translateY(-3px)}.tcg:hover .tfan img:nth-child(1){transform:translateX(-50%) rotate(-18deg) translateX(-20%)}.tcg:hover .tfan img:nth-child(3){transform:translateX(-50%) rotate(18deg) translateX(20%)}}
+.tcg:active{transform:scale(.99)}
+.t-pk{background:radial-gradient(420px 260px at 50% 10%,#ffcb05aa,transparent 70%),radial-gradient(360px 260px at 90% 90%,#2a5db0bb,transparent 70%),#16181f}
+.t-lc{background:radial-gradient(420px 260px at 50% 10%,#7a5cf0aa,transparent 70%),radial-gradient(360px 260px at 10% 90%,#c9a24a99,transparent 70%),#16181f}
+.t-op{background:radial-gradient(420px 260px at 50% 10%,#e2372baa,transparent 70%),radial-gradient(360px 260px at 90% 90%,#f3ead855,transparent 70%),#16181f}
+.tfan{position:relative;height:200px;margin-top:18px;flex:none}
+.tfan img{position:absolute;left:50%;bottom:0;width:120px;aspect-ratio:63/88;object-fit:cover;border-radius:8px;box-shadow:0 14px 28px -12px #000d;transform-origin:50% 120%;transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+.tfan img:nth-child(1){transform:translateX(-50%) rotate(-13deg) translateX(-14%)}
+.tfan img:nth-child(2){transform:translateX(-50%) translateY(-6px);z-index:2}
+.tfan img:nth-child(3){transform:translateX(-50%) rotate(13deg) translateX(14%)}
+.tinfo{display:flex;flex-direction:column;gap:6px;padding:16px 18px 18px;background:linear-gradient(transparent,#0009 40%);margin-top:auto}
+.tname{font:800 34px/1 "Barlow Condensed",sans-serif}
+.tnums{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;color:#d6dae1}.tnums b{color:#fff;font-size:16px}
+.tlang{display:flex;gap:6px}.tlang span{font-size:12px;font-weight:700;padding:3px 9px;border-radius:20px;background:#ffffff1a;color:#c3c8d1}
+.tlang span.on{background:#fff;color:#111}
+@media(max-width:819px){.tcg{flex-direction:row;min-height:170px}.tfan{width:46%;height:auto;margin:0}.tfan img{width:88px;bottom:16px}.tinfo{justify-content:flex-end;background:none;flex:1}}
+@media(prefers-reduced-motion:reduce){.tcg,.tfan img{transition:none}}
 /* ---------- dark mode ---------- */
 .themebtn{min-height:38px;padding:0 14px;font-size:14px}
 :root[data-theme=dark]{--page:#14171d;--pocket:#1d212a;--sleeve:#262b35;--ink:#e8ebf1;--mut:#9aa3b1;--line:#343b48;color-scheme:dark}
@@ -255,5 +277,5 @@ nav.tab button[aria-current=true]{color:var(--ink);box-shadow:inset 0 3px 0 var(
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=34"></script>
-<script src="app.js?v=44"></script>
+<script src="app.js?v=45"></script>
 </body></html>
