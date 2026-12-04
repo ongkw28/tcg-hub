@@ -137,7 +137,8 @@ const GAMES = {
           total: s.cardCount && (s.cardCount.official || s.cardCount.total), all: s.cardCount && s.cardCount.total,
           icon: s.symbol ? s.symbol + '.png' : '', logo: s.logo ? s.logo + '.png' : '', group, order: i * 1000 + j,
           thumbs: lang === 'ja' && s.cardCount ? [...new Set([s.cardCount.total, s.cardCount.official + 1, s.cardCount.official, 1].filter(n => n > 0))]
-            .map(n => `https://assets.tcgdex.net/ja/${d.id}/${s.id}/${String(n).padStart(3, '0')}/low.webp`) : null }));
+            .map(n => `https://assets.tcgdex.net/ja/${d.id}/${s.id}/${String(n).padStart(3, '0')}/low.webp`)
+              .concat(s.cardCount.total ? [`https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/${s.id}/${s.id}_${s.cardCount.total}_R_JP_LG.png`, `https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/${s.id}/${s.id}_1_R_JP_LG.png`] : []) : null }));
       });
       if (lang === 'ja') {   // JP: newest era first, then set number high → low (SV11W, SV10, SV9a…)
         const ERA = ['M', 'SV', 'S', 'SM', 'XYb', 'XY', 'BW', 'L', 'PCG', 'ADV', 'e', 'web', 'VS', 'neo', 'PMCG'];
@@ -310,12 +311,12 @@ function renderGames() {
 
 /* ---------- game page: all sets as a list ---------- */
 // Japanese sets: show a card from the set; try candidates in turn and remember the one that loads
-let THUMB = {}; try { THUMB = JSON.parse(localStorage.getItem('tcghub-thumbs') || '{}'); } catch (e) {}
-window.tcgThumbOk = img => { const id = img.dataset.id; if (THUMB[id] !== img.src) { THUMB[id] = img.src; try { localStorage.setItem('tcghub-thumbs', JSON.stringify(THUMB)); } catch (e) {} } };
+let THUMB = {}; try { THUMB = JSON.parse(localStorage.getItem('tcghub-thumbs2') || '{}'); } catch (e) {}
+window.tcgThumbOk = img => { const id = img.dataset.id; if (THUMB[id] !== img.src) { THUMB[id] = img.src; try { localStorage.setItem('tcghub-thumbs2', JSON.stringify(THUMB)); } catch (e) {} } };
 window.tcgThumbNext = img => {
   const list = JSON.parse(img.dataset.c || '[]'), id = img.dataset.id;
   if (list.length) { img.dataset.c = JSON.stringify(list.slice(1)); img.src = list[0]; return; }
-  THUMB[id] = ''; try { localStorage.setItem('tcghub-thumbs', JSON.stringify(THUMB)); } catch (e) {}
+  THUMB[id] = ''; try { localStorage.setItem('tcghub-thumbs2', JSON.stringify(THUMB)); } catch (e) {}
   const box = img.parentNode; box.className = 'sico txt g-pkb'; box.textContent = img.dataset.code;
 };
 function setIcon(gk, s) {
