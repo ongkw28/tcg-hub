@@ -313,6 +313,8 @@ function renderGames() {
 // Japanese sets: show a card from the set; try candidates in turn and remember the one that loads
 let THUMB = {}; try { THUMB = JSON.parse(localStorage.getItem('tcghub-thumbs2') || '{}'); } catch (e) {}
 window.tcgThumbOk = img => { const id = img.dataset.id; if (THUMB[id] !== img.src) { THUMB[id] = img.src; try { localStorage.setItem('tcghub-thumbs2', JSON.stringify(THUMB)); } catch (e) {} } };
+const THUMBSRC = {};
+window.tcgThumbHtml = id => { const s = THUMBSRC[id]; return s ? thumbIcon(s) : `<span class="sico txt g-pkb">${esc(String(id).slice(0, 5))}</span>`; };
 window.tcgThumbNext = img => {
   const list = JSON.parse(img.dataset.c || '[]'), id = img.dataset.id;
   if (list.length) { img.dataset.c = JSON.stringify(list.slice(1)); img.src = list[0]; return; }
@@ -320,12 +322,24 @@ window.tcgThumbNext = img => {
   const box = img.parentNode; box.className = 'sico txt g-pkb'; box.textContent = img.dataset.code;
 };
 function setIcon(gk, s) {
-  if (s.thumbs && s.thumbs.length) {
+  // Japanese Pokémon sets: the set symbol from Limitless TCG, else a card thumbnail, else the code
+  if (gk === 'pk' && (s.lang === 'ja' || s.thumbs)) {
+    if (s.thumbs) THUMBSRC[s.id] = s;
+    return `<span class="sico jsym"><img src="https://s3.limitlesstcg.com/sets/jp/${esc(s.id)}.png" alt="" loading="lazy" onerror="this.parentNode.outerHTML=window.tcgThumbHtml(this.dataset.k)" data-k="${esc(s.id)}"></span>`;
+  }
+  if (s.thumbs && s.thumbs.length) { THUMBSRC[s.id] = s; return thumbIcon(s); }
+  return otherIcon(gk, s);
+}
+function thumbIcon(s) {
+  const gk = 'pk';
+  {
     const known = THUMB[s.id];
     if (known === '') return `<span class="sico txt g-${gk}b">${esc(String(s.code || '?').slice(0, 5))}</span>`;
     const list = known ? [known] : s.thumbs;
     return `<span class="sico thumb"><img src="${esc(list[0])}" alt="" loading="lazy" data-id="${esc(s.id)}" data-code="${esc(String(s.code || '').slice(0, 5))}" data-c="${esc(JSON.stringify(list.slice(1)))}" onload="tcgThumbOk(this)" onerror="tcgThumbNext(this)"></span>`;
   }
+}
+function otherIcon(gk, s) {
   if (safeUrl(s.logo)) return `<span class="slogo"><img src="${esc(s.logo)}" alt="" loading="lazy" onerror="this.parentNode.outerHTML='<span class=&quot;sico txt g-${gk}b&quot;>${esc(String(s.code || '').slice(0, 5))}</span>'"></span>`;
   if (safeUrl(s.icon)) return `<span class="sico"><img src="${esc(s.icon)}" alt="" onerror="this.parentNode.innerHTML='${esc(String(s.code || '').slice(0, 5))}'"></span>`;
   return `<span class="sico txt g-${gk}b">${esc(String(s.code || '?').replace(/^set_.*/, '?').slice(0, 5))}</span>`;
@@ -386,7 +400,7 @@ async function renderGame() {
     if (s.group !== grp) { if (grp !== null) html += '</div>'; grp = s.group; html += `<h3 class="ghdr">${esc(grp || 'Sets')}</h3><div class="slist">`; }
     const k = sk({ game: gk, id: s.id, lang }), o = m[k] || 0, t = (tr[k] && tr[k].count) || s.total || 0, p = t ? Math.min(100, Math.round(o / t * 100)) : 0;
     html += `<button class="srow" style="--g:${g.color}" data-set="${esc(s.id)}">${setIcon(gk, s)}
-      <span class="sinfo"><span class="sname">${esc(s.name)}</span>${s.en ? `<span class="sen">${esc(s.en)}</span>` : ''}
+      <span class="sinfo"><span class="sname">${esc(s.en || s.name)}</span>${s.en ? `<span class="sen" lang="ja">${esc(s.name)}</span>` : ''}
       <span class="smeta">${esc(s.code || '')}${t ? `, ${t} cards` : ''}</span></span>
       <span class="sprog">${o ? `<b>${o}</b>${t ? ' of ' + t : ''}<span class="mbar"><i style="width:${p}%"></i></span>` : ''}</span></button>`;
   }
@@ -487,7 +501,7 @@ async function renderSet() {
   const scrollY = window.scrollY;
   $('view').innerHTML = `<div style="--g:${g.color}">
     <div class="row" style="justify-content:space-between">${back}<span class="row"><button id="offline">Save offline</button><button id="refresh">Refresh prices</button></span></div>
-    <div class="shead">${setIcon(set.game, set)}<div><h2>${esc(set.name)}</h2>${set.en ? `<p class="sen" style="margin:2px 0 0">${esc(set.en)}</p>` : ''}
+    <div class="shead">${setIcon(set.game, set)}<div><h2>${esc(set.en || set.name)}</h2>${set.en ? `<p class="sen" lang="ja" style="margin:2px 0 0">${esc(set.name)}</p>` : ''}
       <p class="hint" style="margin:4px 0 0">${LBL[set.lang || 'en']} ${g.name}, ${esc(set.code || '')}</p></div></div>
     <div class="sstats"><div><b>${x.o}/${x.t}</b><span>collected</span></div><div><b>${x.p}%</b><span>complete</span></div><div><b>${money(x.v)}</b><span>your cards are worth</span></div><div><b>${money(x.mv)}</b><span>to finish the set</span></div></div>
     <div class="bar" style="height:10px"><i style="width:${x.p}%"></i></div>
