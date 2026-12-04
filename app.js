@@ -269,21 +269,18 @@ function heroCard(gk) {
 }
 function renderGames() {
   $('title').textContent = 'TCG Hub';
-  const m = ownedBySet(); let O = 0;
-  const binders = Object.entries(GAMES).map(([gk, g]) => {
+  const m = ownedBySet();
+  const rows = Object.entries(GAMES).map(([gk, g]) => {
     const sets = collected(gk); let o = 0, v = 0;
-    sets.forEach(s => { o += m[sk(s)] || 0; v += statFor(s).v; }); O += o;
-    const en = sets.filter(s => s.lang !== 'ja').length, ja = sets.length - en;
-    const started = sets.length ? [en && `${en} English`, ja && `${ja} Japanese`].filter(Boolean).join(' and ') + ` set${sets.length === 1 ? '' : 's'} started` : 'English and Japanese sets';
-    return `<button class="binder b-${gk}" data-game="${gk}" aria-label="Open ${g.name}">
-      <span class="spine"><i></i><i></i><i></i></span>
-      <span class="cover"><span class="bname">${g.name}</span><span class="blang">${started}</span>
-        <span class="sleeve"><img src="${esc(heroCard(gk))}" alt="" onerror="this.style.visibility='hidden'"></span>
-        <span class="bstats">${o ? `<span><b>${o.toLocaleString()}</b> cards collected</span>${v ? `<span><b>${money(v)}</b> market value</span>` : ''}` : '<span>No cards collected yet</span>'}</span></span></button>`;
+    sets.forEach(s => { o += m[sk(s)] || 0; v += statFor(s).v; });
+    return `<button class="pick" data-game="${gk}" style="--g:${g.color}">
+      <span class="pimg"><img src="${esc(heroCard(gk))}" alt="" onerror="this.style.visibility='hidden'"></span>
+      <span class="ptxt"><span class="pname">${g.name}</span>
+        <span class="pstat">${o ? `${o.toLocaleString()} card${o === 1 ? '' : 's'} collected across ${sets.length} set${sets.length === 1 ? '' : 's'}${v ? `, worth ${money(v)}` : ''}` : 'Nothing collected yet'}</span></span>
+      <span class="pgo" aria-hidden="true">Open</span></button>`;
   }).join('');
-  $('view').innerHTML = `<section class="hubhead"><h2>Your binders</h2>
-      <p class="hubsum">${O ? `<b>${O.toLocaleString()}</b> cards across all three games.` : 'Open a game, pick English or Japanese, then tick off the cards you own.'}</p></section>
-    <div class="games">${binders}</div>`;
+  $('view').innerHTML = `<section class="hubhead"><h2>Which collection?</h2><p class="hubsum">Choose a trading card game to see your sets and cards.</p></section>
+    <div class="picks">${rows}</div>`;
   S.tracked.filter(s => !cardsCache[sk(s)]).forEach(s => idb.get('cards:' + sk(s)).then(c => { if (c) { cardsCache[sk(s)] = c; if (ui.page === 'games') renderGames(); } }).catch(() => {}));
 }
 
@@ -475,7 +472,9 @@ async function renderList(kind) {
 
 function renderSettings() {
   $('title').textContent = 'More';
-  $('view').innerHTML = cloud.panel() + `
+  const dark = S.settings.theme === 'dark';
+  $('view').innerHTML = `<h2>Appearance</h2><div class="seg2" role="radiogroup" aria-label="Appearance">
+      <button role="radio" data-theme-set="light" aria-checked="${!dark}">Light</button><button role="radio" data-theme-set="dark" aria-checked="${dark}">Dark</button></div><div style="height:24px"></div>` + cloud.panel() + `
     <h2>Backup</h2><p class="hint">Export a backup file of your collection now and then. Without an account, this is also how you move your cards to another device.</p>
     <div class="row"><button class="pri" id="exp">Export backup</button><button id="imp">Import backup</button></div>
     <h2 style="margin-top:24px">Offline use</h2><p class="hint">Sets you've opened work offline. To have card pictures offline too (e.g. at a tradeshow), tap this on Wi-Fi first.</p>
@@ -593,10 +592,9 @@ const cloud = (() => {
 function applyTheme() {
   const dark = S.settings.theme === 'dark';
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  const b = $('theme'); if (b) { b.textContent = dark ? 'Light mode' : 'Dark mode'; b.setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode'); }
   const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = dark ? '#14171d' : '#eef0f3';
 }
-$('theme').addEventListener('click', () => { S.settings.theme = S.settings.theme === 'dark' ? 'light' : 'dark'; save(); applyTheme(); });
+
 applyTheme();
 
 /* ---------- routing ---------- */
@@ -612,6 +610,7 @@ $('tabs').addEventListener('click', e => { const b = e.target.closest('button');
 $('view').addEventListener('click', async e => {
   const t = e.target;
   const gm = t.closest('[data-game]'); if (gm) { ui.game = gm.dataset.game; ui.page = 'game'; ui.setQ = ''; render(); scrollTo(0, 0); return; }
+  const th = t.closest('[data-theme-set]'); if (th) { S.settings.theme = th.dataset.themeSet; save(); applyTheme(); renderSettings(); return; }
   const fl = t.closest('[data-flip]'); if (fl) { flipBook(+fl.dataset.flip); return; }
   const vw = t.closest('[data-view]'); if (vw) { S.settings.view = vw.dataset.view; save(); renderSet(); return; }
   const lg = t.closest('[data-lang]'); if (lg) { ui.lang = lg.dataset.lang; ui.setQ = ''; render(); return; }

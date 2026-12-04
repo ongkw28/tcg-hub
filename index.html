@@ -22,12 +22,23 @@
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overflow-x:hidden}
 .brand{display:flex;align-items:center;gap:10px}.brand img{width:34px;height:34px;border-radius:8px;box-shadow:0 2px 6px #0003;flex:none}
 .authf{display:flex;flex-direction:column;gap:8px;margin-top:12px;max-width:460px}
+.picks{display:grid;gap:12px;max-width:760px}
+.pick{display:flex;align-items:center;gap:16px;width:100%;text-align:left;padding:12px 18px 12px 12px;min-height:96px;border:1.5px solid var(--line);border-radius:12px;background:var(--pocket);color:var(--ink);font-weight:400;position:relative;overflow:hidden}
+.pick::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--g)}
+@media(hover:hover){.pick:hover{border-color:var(--ink)}}
+.pick:active{transform:scale(.99)}
+.pimg{flex:none;width:54px;aspect-ratio:63/88;margin-left:6px;border-radius:5px;overflow:hidden;background:var(--sleeve);box-shadow:0 3px 8px -3px #0006}
+.pimg img{width:100%;height:100%;object-fit:cover;display:block}
+.ptxt{flex:1;display:flex;flex-direction:column;gap:2px}
+.pname{font:700 clamp(24px,4vw,30px)/1.05 "Barlow Condensed",sans-serif}
+.pstat{font-size:14px;color:var(--mut)}
+.pgo{flex:none;font-weight:700;font-size:14px;padding:8px 14px;border-radius:8px;border:1.5px solid var(--ink)}
+.seg2{display:inline-flex;border:1.5px solid var(--ink);border-radius:8px;overflow:hidden;margin-top:8px}
+.seg2 button{border:0;border-radius:0;min-width:96px;background:transparent}
+.seg2 button[aria-checked=true]{background:var(--ink);color:var(--page)}
 /* ---------- dark mode ---------- */
 .themebtn{min-height:38px;padding:0 14px;font-size:14px}
 :root[data-theme=dark]{--page:#14171d;--pocket:#1d212a;--sleeve:#262b35;--ink:#e8ebf1;--mut:#9aa3b1;--line:#343b48;color-scheme:dark}
-:root[data-theme=dark] body{background-image:radial-gradient(1200px 520px at 15% -10%,#2a3242aa,transparent 60%),radial-gradient(900px 600px at 110% 20%,#1f2a3d99,transparent 60%),linear-gradient(#0000 0 0),
-  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='84' height='112'%3E%3Crect x='6.5' y='6.5' width='71' height='99' rx='6' fill='none' stroke='%23ffffff' stroke-opacity='.05' stroke-width='1.5'/%3E%3C/svg%3E"),
-  linear-gradient(180deg,#171b22 0%,#13161c 60%,#101318 100%)}
 :root[data-theme=dark] button.pri,:root[data-theme=dark] .vtabs button[aria-selected=true]{background:var(--ink);color:var(--page)}
 :root[data-theme=dark] .toast{color:var(--page)}
 :root[data-theme=dark] .c .tick{color:var(--page)}
@@ -40,16 +51,6 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overflow-x:hidden}
 :root[data-theme=dark] .spine i{box-shadow:inset 0 2px 2px #0008}
 :root[data-theme=dark] .foil{color:#3b2b8f}
 :root[data-theme=dark] .sheet{background:#000a}
-/* background: a faint binder-sleeve lattice of card pockets over soft cool shading */
-body{background-color:var(--page);
-  background-image:
-    radial-gradient(1200px 520px at 15% -10%,#ffffffcc,transparent 60%),
-    radial-gradient(900px 600px at 110% 20%,#dfe6f2aa,transparent 60%),
-    linear-gradient(#0000 0 0),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='84' height='112'%3E%3Crect x='6.5' y='6.5' width='71' height='99' rx='6' fill='none' stroke='%231c2029' stroke-opacity='.06' stroke-width='1.5'/%3E%3C/svg%3E"),
-    linear-gradient(180deg,#f3f5f8 0%,#e8ecf2 55%,#e1e6ee 100%);
-  background-attachment:fixed,fixed,fixed,scroll,fixed}
-@media(max-width:600px){body{background-attachment:scroll}}
 html,body{margin:0;background:var(--page);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif}
 body{padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(64px + env(safe-area-inset-bottom)) env(safe-area-inset-left);overflow-x:hidden;max-width:100vw}
 #view,.wrap{max-width:100%;overflow-x:clip}
@@ -213,7 +214,7 @@ nav.tab button[aria-current=true]{color:var(--ink);box-shadow:inset 0 3px 0 var(
 @media(prefers-reduced-motion:reduce){.binder{transition:none}}
 </style></head><body>
 <div class="wrap">
-  <div class="top"><span class="brand"><img src="icon.svg" alt="" width="34" height="34"><h1 id="title">TCG Hub</h1></span><button id="theme" class="themebtn" aria-label="Switch to dark mode">Dark mode</button></div>
+  <div class="top"><span class="brand"><img src="icon.svg" alt="" width="34" height="34"><h1 id="title">TCG Hub</h1></span></div>
   <main id="view"></main>
 </div>
 
@@ -232,5 +233,5 @@ nav.tab button[aria-current=true]{color:var(--ink);box-shadow:inset 0 3px 0 var(
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=32"></script>
-<script src="app.js?v=32"></script>
+<script src="app.js?v=33"></script>
 </body></html>
