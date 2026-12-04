@@ -203,7 +203,7 @@ const LANGNOTE = {
 const LS = 'tcghub-v2';
 let S = { tracked: [], own: {}, want: {}, settings: {} };
 try { const l = localStorage.getItem(LS); if (l) S = Object.assign(S, JSON.parse(l)); } catch (e) {}
-const save = () => { try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) { toast('Storage is full. Export a backup, then remove old sets.'); } };
+const save = () => { try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) { toast('Storage is full. Export a backup, then remove old sets.'); } cloud.push(); };
 const ui = { page: 'games', game: 'pk', lang: 'en', set: null, filter: 'all', q: '', rarity: '', sort: 'num', setQ: '' };
 const cardsCache = {}, setsCache = {};
 const sk = s => s.game + ':' + (s.lang === 'ja' ? 'ja:' : '') + s.id;
@@ -475,8 +475,8 @@ async function renderList(kind) {
 
 function renderSettings() {
   $('title').textContent = 'More';
-  $('view').innerHTML = `
-    <h2>Backup</h2><p class="hint">Your collection is stored on this device only. Export a backup now and then, and import it to move to another phone or computer.</p>
+  $('view').innerHTML = cloud.panel() + `
+    <h2>Backup</h2><p class="hint">Export a backup file of your collection now and then. Without an account, this is also how you move your cards to another device.</p>
     <div class="row"><button class="pri" id="exp">Export backup</button><button id="imp">Import backup</button></div>
     <h2 style="margin-top:24px">Offline use</h2><p class="hint">Sets you've opened work offline. To have card pictures offline too (e.g. at a tradeshow), tap this on Wi-Fi first.</p>
     <div class="row"><button id="offAll">Save all my sets offline</button></div><p class="prog" id="prog"></p>
@@ -526,6 +526,68 @@ async function cacheImages(sets) {
   if (prog) prog.textContent = `${total} images saved for offline use.`;
   toast('Saved for offline');
 }
+
+/* ---------- accounts and sync (Firebase) ---------- */
+const cloud = (() => {
+  const cfg = window.FIREBASE_CONFIG, fb = window.firebase;
+  const on = !!(cfg && fb);
+  let auth = null, db = null, user = null, ref = null, unsub = null, timer = null, status = '', applying = false;
+  const pack = () => ({ tracked: S.tracked, own: S.own, want: S.want, updated: Date.now() });
+  function merge(r) {   // first sign-in on a device: combine what's here with what's in the account
+    const own = Object.assign({}, r.own || {});
+    for (const k in S.own) own[k] = Math.max(own[k] || 0, S.own[k]);
+    const want = Object.assign({}, r.want || {}, S.want);
+    const tr = (r.tracked || []).slice(), seen = new Set(tr.map(sk));
+    S.tracked.forEach(t => { if (!seen.has(sk(t))) tr.push(t); });
+    return { own, want, tracked: tr };
+  }
+  function apply(d) { applying = true; S.own = d.own || {}; S.want = d.want || {}; S.tracked = d.tracked || []; try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {} applying = false; render(); }
+  function setStatus(t) { status = t; const el = $('syncStatus'); if (el) el.textContent = t; }
+  if (on) {
+    fb.initializeApp(cfg); auth = fb.auth(); db = fb.firestore();
+    try { db.enablePersistence({ synchronizeTabs: true }).catch(() => {}); } catch (e) {}
+    auth.onAuthStateChanged(async u => {
+      if (unsub) { unsub(); unsub = null; }
+      user = u; ref = u ? db.collection('collections').doc(u.uid) : null;
+      if (!u) { setStatus(''); if (ui.page === 'settings') renderSettings(); return; }
+      setStatus('Syncing…');
+      try {
+        const snap = await ref.get();
+        const m = merge(snap.exists ? snap.data() : {});
+        apply(m); await ref.set(Object.assign(pack(), {}));
+        unsub = ref.onSnapshot(sn => { if (!sn.exists || sn.metadata.hasPendingWrites) return; const d = sn.data(); if (d.updated && d.updated !== lastPushed) apply(d); setStatus('Synced'); });
+        setStatus('Synced');
+      } catch (e) { setStatus("Couldn't sync: " + e.message); }
+      if (ui.page === 'settings') renderSettings();
+    });
+  }
+  let lastPushed = 0;
+  return {
+    push() { if (!ref || applying) return; clearTimeout(timer); setStatus('Saving…');
+      timer = setTimeout(() => { const p = pack(); lastPushed = p.updated; ref.set(p).then(() => setStatus('Synced')).catch(e => setStatus("Couldn't sync: " + e.message)); }, 800); },
+    panel() {
+      if (!on) return `<h2>Account</h2><p class="hint">Accounts and syncing aren't switched on for this app yet.</p>`;
+      if (user) return `<h2>Account</h2><p class="hint">Signed in as <b>${esc(user.email || user.displayName || 'you')}</b>. Your collection syncs to every device where you sign in. <span id="syncStatus">${esc(status)}</span></p>
+        <div class="row"><button id="signOut">Sign out</button></div><div style="height:24px"></div>`;
+      return `<h2>Account</h2><p class="hint">Sign in to keep your collection in sync across your phone, iPad and computer. Cards already on this device are added to your account when you sign in.</p>
+        <div class="row"><button class="pri" id="gSign">Continue with Google</button></div>
+        <form id="emailForm" class="authf"><input id="em" type="email" autocomplete="email" placeholder="Email" required><input id="pw" type="password" autocomplete="current-password" placeholder="Password (6+ characters)" minlength="6" required>
+        <div class="row"><button type="submit" name="in">Sign in</button><button type="button" id="signUp">Create account</button><button type="button" id="reset">Forgot password</button></div></form>
+        <p class="hint" id="authMsg"></p><div style="height:16px"></div>`;
+    },
+    async act(id) {
+      const msg = t => { const m = $('authMsg'); if (m) m.textContent = t; };
+      const em = $('em') && $('em').value.trim(), pw = $('pw') && $('pw').value;
+      try {
+        if (id === 'gSign') await auth.signInWithPopup(new fb.auth.GoogleAuthProvider()).catch(e => e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment' ? auth.signInWithRedirect(new fb.auth.GoogleAuthProvider()) : Promise.reject(e));
+        if (id === 'signIn') await auth.signInWithEmailAndPassword(em, pw);
+        if (id === 'signUp') { if (!em || !pw || pw.length < 6) return msg('Enter an email and a password of at least 6 characters.'); await auth.createUserWithEmailAndPassword(em, pw); }
+        if (id === 'reset') { if (!em) return msg('Type your email first, then tap Forgot password.'); await auth.sendPasswordResetEmail(em); msg('Password reset email sent to ' + em + '.'); }
+        if (id === 'signOut') { await auth.signOut(); toast('Signed out. Your cards stay on this device.'); }
+      } catch (e) { msg(({ 'auth/invalid-credential': 'Wrong email or password.', 'auth/wrong-password': 'Wrong email or password.', 'auth/user-not-found': 'No account with that email. Tap Create account.', 'auth/email-already-in-use': 'That email already has an account. Tap Sign in.', 'auth/weak-password': 'Use a password of at least 6 characters.', 'auth/invalid-email': 'That email address looks wrong.' })[e.code] || e.message); }
+    }
+  };
+})();
 
 /* ---------- light / dark mode ---------- */
 function applyTheme() {
@@ -581,6 +643,7 @@ $('view').addEventListener('click', async e => {
   const set = S.tracked.find(s => sk(s) === ui.set);
   if (t.id === 'refresh' && set) { t.disabled = true; t.textContent = 'Refreshing…'; try { await loadCards(set, true); toast('Prices updated'); } catch (err) { toast('Refresh failed — offline?'); } renderSet(); }
   if (t.id === 'offline' && set) { t.disabled = true; t.textContent = 'Saving…'; await cacheImages([set]); t.textContent = 'Saved ✓'; }
+  if (['gSign', 'signUp', 'reset', 'signOut'].includes(t.id)) { cloud.act(t.id); return; }
   if (t.id === 'exp') exportData();
   if (t.id === 'imp') $('file').click();
   if (t.id === 'offAll') { t.disabled = true; await cacheImages(collected()); t.disabled = false; }
@@ -593,6 +656,7 @@ $('view').addEventListener('input', e => {
   ui[id === 'q' ? 'q' : 'setQ'] = e.target.value;
   clearTimeout(qT); qT = setTimeout(async () => { await render(); const el = $(id); if (el) { el.focus(); const n = el.value.length; el.setSelectionRange(n, n); } }, 250);
 });
+$('view').addEventListener('submit', e => { if (e.target.id === 'emailForm') { e.preventDefault(); cloud.act('signIn'); } });
 $('view').addEventListener('change', e => {
   if (e.target.id === 'lcfoil') { S.settings.lcFoil = e.target.checked; save(); renderSet(); return; }
   if (e.target.id === 'gaps') { S.settings.gaps = e.target.value === '1'; save(); renderSet(); return; }
