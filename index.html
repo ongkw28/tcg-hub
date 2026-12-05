@@ -571,14 +571,15 @@ body.bmode{overflow:hidden}
 /* stitching around the cover */
 .book2::before{content:"";position:absolute;inset:8px;border-radius:14px;border:1.5px dashed rgba(255,255,255,.16);pointer-events:none;z-index:-1}
 /* spine and rings */
-.book2.two::after,.book2:not(.two)::after{content:"";position:absolute;top:20px;bottom:20px;width:28px;z-index:3;pointer-events:none;
+.book2.two::after,.book2:not(.two)::after{content:"";position:absolute;top:20px;bottom:20px;width:56px;z-index:3;pointer-events:none;
   background:
-    radial-gradient(ellipse 13px 9px at 50% 18%,#d9dde6 0 45%,#7d8494 55%,transparent 62%),
-    radial-gradient(ellipse 13px 9px at 50% 50%,#d9dde6 0 45%,#7d8494 55%,transparent 62%),
-    radial-gradient(ellipse 13px 9px at 50% 82%,#d9dde6 0 45%,#7d8494 55%,transparent 62%),
-    linear-gradient(90deg,transparent,rgba(0,0,0,.55) 30%,rgba(0,0,0,.55) 70%,transparent)}
-.book2.two::after{left:calc(50% - 14px)}
-.book2:not(.two){padding-left:46px}.book2:not(.two)::after{left:14px}
+    radial-gradient(ellipse 26px 10px at 50% 20%,transparent 52%,#eef1f6 56%,#9aa1b0 70%,#5c6270 78%,transparent 82%),
+    radial-gradient(ellipse 26px 10px at 50% 50%,transparent 52%,#eef1f6 56%,#9aa1b0 70%,#5c6270 78%,transparent 82%),
+    radial-gradient(ellipse 26px 10px at 50% 80%,transparent 52%,#eef1f6 56%,#9aa1b0 70%,#5c6270 78%,transparent 82%),
+    linear-gradient(90deg,transparent 20%,rgba(0,0,0,.6) 40%,rgba(0,0,0,.6) 60%,transparent 80%);
+  filter:drop-shadow(0 3px 3px rgba(0,0,0,.6))}
+.book2.two::after{left:calc(50% - 28px)}
+.book2:not(.two){padding-left:46px}.book2:not(.two)::after{left:0}
 /* each page: a black backing sheet with clear plastic pockets */
 .bpage2{background:linear-gradient(180deg,#0d0e13,#08090c)!important;border:0!important;border-radius:6px!important;padding:14px;
   box-shadow:inset 0 0 0 1px rgba(255,255,255,.05),0 4px 14px -6px #000!important}
@@ -626,5 +627,5 @@ body.bmode{overflow:hidden}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=34"></script>
-<script src="app.js?v=85"></script>
+<script src="app.js?v=86"></script>
 </body></html>
