@@ -331,7 +331,8 @@ const SEREBII_LOGO = { SV9a: 'hotairarena', SV3a: 'ragingsurf', S7D: 'skyscrapin
   SM6: 'forbiddenlightjp', 'SM3+': 'shininglegend', S10b: 'pokemongoxpokemoncardgame', SV11W: 'whiteflare-jp', SV11B: 'blackbolt-jp',
   M6a: '30thcelebrationjapan', M7: 'auraseeker' };
 const logoSlug = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
-const jpLogo = s => { const f = SEREBII_LOGO[s.id] || (s.en ? logoSlug(s.en) : ''); return f ? `https://www.serebii.net/card/logo/${f}.png` : ''; };
+const LOCAL_LOGO = { SV3a: 'logos/SV3a.png' };
+const jpLogo = s => { if (LOCAL_LOGO[s.id]) return LOCAL_LOGO[s.id]; const f = SEREBII_LOGO[s.id] || (s.en ? logoSlug(s.en) : ''); return f ? `https://www.serebii.net/card/logo/${f}.png` : ''; };
 const JSYM = {};
 window.tcgSymHtml = id => { const s = JSYM[id]; return `<span class="sico jsym"><img src="https://s3.limitlesstcg.com/sets/jp/${esc(id)}.png" alt="" loading="lazy" onerror="this.parentNode.outerHTML=window.tcgThumbHtml(this.dataset.k)" data-k="${esc(id)}"></span>`; };
 function setIcon(gk, s) {
