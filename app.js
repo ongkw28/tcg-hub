@@ -479,7 +479,7 @@ const VIEW = () => S.settings.view || 'list';
 const bookPage = {};
 const spreadSize = () => window.matchMedia('(min-width: 900px)').matches ? 2 : 1;
 // pocket layouts like a real binder page: [across, down]
-const POCKETS = { 4: [2, 2], 9: [3, 3], 12: [3, 4], 16: [4, 4] };
+const POCKETS = { 4: [2, 2], 9: [3, 3], 12: [4, 3], 16: [4, 4] };   // 12-pocket: 3 rows of 4
 const pockets = () => POCKETS[S.settings.pockets] ? +S.settings.pockets : 12;
 const PERP = () => pockets(), COLSP = () => POCKETS[pockets()][0], ROWSP = () => POCKETS[pockets()][1];
 function binderView(set, cards) {
