@@ -941,7 +941,7 @@ $('view').addEventListener('click', async e => {
       tile.classList.toggle('own', !!S.own[k]); 
       const qb = tile.querySelector('.q'); if (qb) qb.remove();
       if (ui.page === 'set' && VIEW() === 'binder' && S.settings.gaps === false) { renderSet(); return; }
-      if (ui.page === 'set') { updateSetStats(set); if (ui.filter === 'missing' || ui.filter === 'owned') tile.style.opacity = '.35'; }
+      if (ui.page === 'set') { updateSetStats(set); if ((ui.filter === 'missing' && S.own[k]) || (ui.filter === 'owned' && !S.own[k])) { tile.classList.add('gone'); setTimeout(() => { tile.remove(); if (!document.querySelector('#view .grid .c, #view .ctr.c')) renderSet(); }, 260); } }
       else if (ui.page === 'missing' && S.own[k]) {   // no longer missing: fade it out of the list
         toast('Collected: ' + c.name); tile.classList.add('gone');
         setTimeout(() => { const grid = tile.parentNode; tile.remove();
