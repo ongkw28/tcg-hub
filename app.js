@@ -942,6 +942,14 @@ $('view').addEventListener('click', async e => {
       const qb = tile.querySelector('.q'); if (qb) qb.remove();
       if (ui.page === 'set' && VIEW() === 'binder' && S.settings.gaps === false) { renderSet(); return; }
       if (ui.page === 'set') { updateSetStats(set); if (ui.filter === 'missing' || ui.filter === 'owned') tile.style.opacity = '.35'; }
+      else if (ui.page === 'missing' && S.own[k]) {   // no longer missing: fade it out of the list
+        toast('Collected: ' + c.name); tile.classList.add('gone');
+        setTimeout(() => { const grid = tile.parentNode; tile.remove();
+          if (grid && !grid.querySelector('.c')) { const h = grid.previousElementSibling; if (h && h.classList.contains('sec')) h.remove(); grid.remove(); }
+          const n = document.querySelectorAll('#view .grid .c').length, hint = document.querySelector('#view > .hint');
+          if (hint) hint.textContent = n + ' card' + (n === 1 ? '' : 's') + ' still missing';
+          if (!n) renderList('missing'); }, 260);
+      }
       else toast(S.own[k] ? 'Collected: ' + c.name : 'Unmarked: ' + c.name);
       return;
     }
