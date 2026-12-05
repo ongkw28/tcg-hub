@@ -613,15 +613,14 @@ body.bmode{overflow:hidden}
 .leaf{position:absolute;z-index:6;transform-style:preserve-3d;pointer-events:none}
 .leaf .face{position:absolute;inset:0;margin:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
 .leaf .back{transform:rotateY(180deg)}
-.leaf .face::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;animation:inherit;background:linear-gradient(90deg,rgba(0,0,0,0),rgba(0,0,0,.35))}
-.leaf.ln{transform-origin:0 50%;animation:turnN .7s cubic-bezier(.45,.05,.35,1) forwards}
-.leaf.lp{transform-origin:100% 50%;animation:turnP .7s cubic-bezier(.45,.05,.35,1) forwards}
-.leaf.ln{margin-left:-26px}.leaf.lp{margin-left:26px}
-@keyframes turnN{0%{transform:translateX(26px) rotateY(0)}50%{transform:translateX(26px) rotateY(-90deg) scale(1.02)}100%{transform:translateX(26px) rotateY(-180deg)}}
-@keyframes turnP{0%{transform:translateX(-26px) rotateY(0)}50%{transform:translateX(-26px) rotateY(90deg) scale(1.02)}100%{transform:translateX(-26px) rotateY(180deg)}}
-.leaf.single.ln{animation:turnS .55s ease-in forwards}.leaf.single.lp{animation:turnSP .55s ease-in forwards}
-@keyframes turnS{to{transform:translateX(26px) rotateY(-100deg);opacity:0}}
-@keyframes turnSP{to{transform:translateX(-26px) rotateY(100deg);opacity:0}}
+.leaf .face::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(90deg,rgba(0,0,0,.25),rgba(0,0,0,0) 40%)}
+.leaf.ln{transform-origin:-26px 50%;animation:turnN .7s cubic-bezier(.45,.05,.35,1) forwards}
+.leaf.lp{transform-origin:calc(100% + 26px) 50%;animation:turnP .7s cubic-bezier(.45,.05,.35,1) forwards}
+@keyframes turnN{from{transform:rotateY(0)}to{transform:rotateY(-180deg)}}
+@keyframes turnP{from{transform:rotateY(0)}to{transform:rotateY(180deg)}}
+.leaf.single{transform-origin:0 50%}.leaf.single.ln{animation:turnS .55s ease-in forwards}.leaf.single.lp{animation:turnSP .55s ease-in forwards}
+@keyframes turnS{to{transform:rotateY(-100deg);opacity:0}}
+@keyframes turnSP{to{transform:rotateY(100deg);opacity:0}}
 
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){.binder{transition:none}}
@@ -654,5 +653,5 @@ body.bmode{overflow:hidden}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=34"></script>
-<script src="app.js?v=88"></script>
+<script src="app.js?v=89"></script>
 </body></html>
