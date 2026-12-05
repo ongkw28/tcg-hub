@@ -817,7 +817,7 @@ async function bannerList(lang) {
 async function startBanner(lang) {
   const el = $('barc'); if (!el) return;
   const list = await bannerList(lang); if (!document.body.contains(el)) return;
-  runArc(el, list, { key: 'banner', step: 6.5, speed: 0.12, R: w => Math.max(900, w * 1.4), span: 46, zone: el.closest('.ghead') });
+  runArc(el, list, { key: 'banner', step: 3.4, speed: 0.12, R: w => Math.max(1100, w * 1.6), span: 34, zone: el.closest('.ghead') });
 }
 
 /* ---------- light / dark mode ---------- */
