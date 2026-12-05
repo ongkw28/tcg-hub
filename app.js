@@ -557,6 +557,7 @@ async function renderSet() {
     if (ui.rarity && c.r !== ui.rarity) return false;
     return !q || (c.n + ' ' + c.name + ' ' + c.r).toLowerCase().includes(q);
   });
+  const byR = rarities.map(r => { const a = cards.filter(c => c.r === r); return `<span data-r="${esc(r)}">${esc(r)} <b>${a.filter(c => qty(set, c)).length}/${a.length}</b></span>`; }).join('');
   const rOrder = []; cards.forEach(c => { if (c.r && !rOrder.includes(c.r)) rOrder.push(c.r); });
   if (ui.sort === 'price') list = list.slice().sort((a, b) => (b.price || 0) - (a.price || 0));
   if (ui.sort === 'name') list = list.slice().sort((a, b) => a.name.localeCompare(b.name));
