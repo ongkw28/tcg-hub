@@ -509,14 +509,17 @@ function binderView(set, cards) {
 }
 // size the pockets so the whole spread fits on screen without scrolling
 function fitBook() {
+  document.body.classList.toggle('bmode', !!$('book'));
   const b = $('book'); if (!b) return;
-  const top = b.getBoundingClientRect().top + scrollY, availH = innerHeight - 110, rows = ROWSP(), cols = COLSP(), per = b.classList.contains('two') ? 2 : 1;
-  const gap = 8, pad = 14;
+  // the binder takes whatever height is left under the header, so the page never scrolls
+  b.style.setProperty('--cw', '40px');
+  const top = b.getBoundingClientRect().top + scrollY, label = 34, rows = ROWSP(), cols = COLSP(), per = b.classList.contains('two') ? 2 : 1;
+  const gap = 8, pad = 14, availH = innerHeight - top - label - 12;
   const hCard = (availH - pad * 2 - gap * (rows - 1)) / rows;
   const wAvail = (b.parentNode.clientWidth - 100 - (per - 1) * 18) / per;
   const wCard = (wAvail - pad * 2 - gap * (cols - 1)) / cols;
-  b.style.setProperty('--cw', Math.max(48, Math.min(wCard, hCard * 63 / 88)) + 'px');
-  if (ui._fitScroll) { ui._fitScroll = false; const o = document.querySelector('.bopts'); if (o) scrollTo({ top: o.getBoundingClientRect().top + scrollY - 12 }); }
+  b.style.setProperty('--cw', Math.max(36, Math.min(wCard, hCard * 63 / 88)) + 'px');
+  scrollTo(0, 0);
 }
 addEventListener('resize', fitBook);
 let bookFlip = 0;

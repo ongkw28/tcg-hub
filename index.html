@@ -540,6 +540,18 @@ html body{padding-left:var(--sw)!important}
 .bpos2{text-align:center;color:var(--mut);font-size:13px;margin:8px 0 0}
 @media(max-width:600px){.bside{width:30px;height:52px;font-size:24px}.bwrap{gap:4px}}
 
+/* binder mode: compact header, nothing to scroll */
+body.bmode .pstats,body.bmode .rchips,body.bmode .sen,body.bmode #enrich{display:none!important}
+body.bmode .wrap{padding-top:10px;padding-bottom:0}
+body.bmode .phead{margin:4px 0 6px}
+body.bmode .phead .slogo{width:130px;height:50px}
+body.bmode .ptitle h2{font-size:26px}
+body.bmode .pprog{margin-top:4px}
+body.bmode .ptools{margin-top:6px}
+body.bmode .bopts{margin:4px 0 8px}
+body.bmode .bpos2{margin:6px 0 0}
+body.bmode{overflow:hidden}
+
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){.binder{transition:none}}
 </style></head><body>
@@ -571,5 +583,5 @@ html body{padding-left:var(--sw)!important}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=34"></script>
-<script src="app.js?v=78"></script>
+<script src="app.js?v=79"></script>
 </body></html>
