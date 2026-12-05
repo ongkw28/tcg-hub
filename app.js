@@ -495,7 +495,7 @@ function binderView(set, cards) {
   const ctrl = `<div class="bopts"><div class="ptabs" role="tablist">${Object.keys(POCKETS).sort((a, b) => [9, 12, 4, 16].indexOf(+a) - [9, 12, 4, 16].indexOf(+b)).map(p => `<button role="tab" data-pockets="${p}" aria-selected="${+p === PER}">${p}-Pocket</button>`).join('')}</div>
     <label class="tgl"><input type="checkbox" id="gapsT"${gaps ? ' checked' : ''}><span></span>Keep a pocket for missing cards</label></div>`;
   if (!pages.length) return ctrl + '<div class="empty">No cards in your binder yet. Turn on “Keep a pocket for missing cards” to see where each card will go.</div>';
-  const shown = pages.slice(start, start + per), last = start + shown.length;
+  const shown = pages.slice(start, start + per), last = start + shown.length; bookTotal = pages.length;
   const slot = c => { const qn = qty(set, c), hit = q && (c.n + ' ' + c.name).toLowerCase().includes(q);
     return `<div class="c bslot${qn ? ' own' : ''}${hit ? ' hit' : ''}" data-card="${esc(c.id)}" data-sk="${esc(sk(set))}">
       <button class="im" data-toggle aria-label="${qn ? 'Owned' : 'Not owned'}: ${esc(c.name)}">${safeUrl(c.img) ? `<img src="${esc(c.img)}" alt="" loading="lazy" data-fb="${esc(imgFallback(set, c))}" data-nm="${esc(c.name)}" onerror="window.cardImgErr(this)">` : `<span class="noimg">${esc(c.name)}</span>`}
@@ -503,7 +503,7 @@ function binderView(set, cards) {
       <button class="more" data-info aria-label="Details for ${esc(c.name)}">⋯</button></div>`; };
   const page = pg => `<section class="bpage2">${pg.map(slot).join('')}${Array.from({ length: PER - pg.length }, () => '<div class="bslot empty2" aria-hidden="true"></div>').join('')}</section>`;
   return ctrl + `<div class="bwrap"><button class="bside" data-flip="-1"${start === 0 ? ' disabled' : ''} aria-label="Previous page">‹</button>
-    <div class="book2${per > 1 ? ' two' : ''}${bookFlip ? ' flip' + (bookFlip > 0 ? 'n' : 'p') : ''}" id="book" style="--cols:${COLS};--rows:${ROWSP()}">${shown.map(page).join('')}</div>
+    <div class="book2${per > 1 ? ' two' : ''}" id="book" style="--cols:${COLS};--rows:${ROWSP()}">${shown.map(page).join(per > 1 ? SPINE : '')}${per > 1 ? '' : SPINE}</div>
     <button class="bside" data-flip="1"${last >= pages.length ? ' disabled' : ''} aria-label="Next page">›</button></div>
     <p class="bpos2">${shown.length > 1 ? `Pages ${start + 1}–${last}` : `Page ${start + 1}`} of ${pages.length}</p>`;
 }
@@ -523,14 +523,33 @@ function fitBook() {
 }
 addEventListener('resize', fitBook);
 let bookFlip = 0;
+let bookTotal = 0;
+const SPINE = '<div class="bspine" aria-hidden="true"><i class="plate"></i><b></b><b></b><b></b></div>';
 function flipBook(dir) {
   const set = S.tracked.find(s => sk(s) === ui.set); if (!set) return;
-  const k = sk(set), per = spreadSize(), gaps = S.settings.gaps !== false;
-  const n = (gaps ? visible(set) : visible(set).filter(c => qty(set, c))).length, total = Math.ceil(n / PERP());
+  const k = sk(set), per = spreadSize();
   const next = (bookPage[k] || 0) + dir * per;
-  if (next < 0 || next >= total) return;
-  bookPage[k] = next; bookFlip = dir; ui.q = ''; ui._fitScroll = true;
-  renderSet().then(() => { bookFlip = 0; });
+  if (next < 0 || next >= bookTotal) return;
+  // page-turn: lift a copy of the page being turned and swing it over the spine while the new spread appears beneath
+  const book = $('book'), pages = book ? [...book.querySelectorAll('.bpage2')] : [];
+  const src = dir > 0 ? pages[pages.length - 1] : pages[0];
+  let leaf = null;
+  if (src && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const br = book.getBoundingClientRect(), r = src.getBoundingClientRect();
+    leaf = document.createElement('div'); leaf.className = 'leaf ' + (dir > 0 ? 'ln' : 'lp') + (per === 1 ? ' single' : '');
+    leaf.style.cssText = `left:${r.left - br.left}px;top:${r.top - br.top}px;width:${r.width}px;height:${r.height}px`;
+    const front = src.cloneNode(true); front.classList.add('face', 'front'); front.removeAttribute('id');
+    const back = document.createElement('div'); back.className = 'bpage2 face back';
+    leaf.append(front, back);
+  }
+  bookPage[k] = next; ui._fitScroll = true;
+  renderSet().then(() => {
+    const nb = $('book'); if (!leaf || !nb) return;
+    const np = [...nb.querySelectorAll('.bpage2')], land = dir > 0 ? np[0] : np[np.length - 1];
+    if (land && per > 1) { leaf.querySelector('.back').innerHTML = land.innerHTML; land.style.visibility = 'hidden'; }
+    nb.appendChild(leaf);
+    leaf.addEventListener('animationend', () => { leaf.remove(); if (land) land.style.visibility = ''; }, { once: true });
+  });
 }
 // arrow keys and swipes turn the pages
 addEventListener('keydown', e => {

@@ -594,6 +594,35 @@ body.bmode{overflow:hidden}
 .bslot .more,.bslot .q{z-index:2}
 .bside{background:rgba(255,255,255,.06)!important}
 
+/* ================= spine with ring mechanism, page-turn ================= */
+.book2::after{content:none!important}
+.book2{gap:0!important;perspective:2200px}
+.bspine{position:relative;flex:none;width:52px;align-self:stretch;margin:-20px 0;z-index:4;
+  background:linear-gradient(90deg,rgba(0,0,0,0) 0%,rgba(0,0,0,.55) 22%,#1a1630 40%,#2b2547 50%,#1a1630 60%,rgba(0,0,0,.55) 78%,rgba(0,0,0,0) 100%)}
+.bspine::before,.bspine::after{content:"";position:absolute;top:0;bottom:0;width:1px;background:rgba(255,255,255,.07)}
+.bspine::before{left:38%}.bspine::after{right:38%}
+.bspine .plate{position:absolute;left:50%;top:9%;bottom:9%;width:16px;transform:translateX(-50%);border-radius:5px;
+  background:linear-gradient(90deg,#5d6372,#d7dbe4 30%,#f6f8fb 45%,#a9afbc 62%,#666c7a);box-shadow:0 2px 6px rgba(0,0,0,.7),inset 0 0 0 1px rgba(0,0,0,.25)}
+.bspine b{position:absolute;left:50%;width:58px;height:22px;transform:translate(-50%,-50%);border-radius:50%;
+  border:4px solid #c9ced8;border-top-color:#f5f7fa;border-bottom-color:#7d8392;box-shadow:0 3px 5px rgba(0,0,0,.65),inset 0 1px 1px rgba(255,255,255,.5)}
+.bspine b:nth-of-type(1){top:22%}.bspine b:nth-of-type(2){top:50%}.bspine b:nth-of-type(3){top:78%}
+.book2:not(.two){padding-left:20px!important}
+.book2:not(.two) .bspine{order:-1;margin-right:6px}
+.book2.two .bpage2:first-child{border-radius:6px 2px 2px 6px!important}.book2.two .bpage2:last-of-type{border-radius:2px 6px 6px 2px!important}
+/* the turning leaf */
+.leaf{position:absolute;z-index:6;transform-style:preserve-3d;pointer-events:none}
+.leaf .face{position:absolute;inset:0;margin:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.leaf .back{transform:rotateY(180deg)}
+.leaf .face::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;animation:inherit;background:linear-gradient(90deg,rgba(0,0,0,0),rgba(0,0,0,.35))}
+.leaf.ln{transform-origin:0 50%;animation:turnN .7s cubic-bezier(.45,.05,.35,1) forwards}
+.leaf.lp{transform-origin:100% 50%;animation:turnP .7s cubic-bezier(.45,.05,.35,1) forwards}
+.leaf.ln{margin-left:-26px}.leaf.lp{margin-left:26px}
+@keyframes turnN{0%{transform:translateX(26px) rotateY(0)}50%{transform:translateX(26px) rotateY(-90deg) scale(1.02)}100%{transform:translateX(26px) rotateY(-180deg)}}
+@keyframes turnP{0%{transform:translateX(-26px) rotateY(0)}50%{transform:translateX(-26px) rotateY(90deg) scale(1.02)}100%{transform:translateX(-26px) rotateY(180deg)}}
+.leaf.single.ln{animation:turnS .55s ease-in forwards}.leaf.single.lp{animation:turnSP .55s ease-in forwards}
+@keyframes turnS{to{transform:translateX(26px) rotateY(-100deg);opacity:0}}
+@keyframes turnSP{to{transform:translateX(-26px) rotateY(100deg);opacity:0}}
+
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){.binder{transition:none}}
 </style></head><body>
@@ -625,5 +654,5 @@ body.bmode{overflow:hidden}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=34"></script>
-<script src="app.js?v=87"></script>
+<script src="app.js?v=88"></script>
 </body></html>
