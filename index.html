@@ -441,6 +441,25 @@ input,select{border-radius:10px;border-width:1px;background:var(--pocket);border
 @media(max-width:640px){.ctr{grid-template-columns:40px minmax(0,1fr) 70px 54px}.ctr .tn,.ctr .tr,.cth span:nth-child(2),.cth span:nth-child(4){display:none}}
 .shead{display:none}
 
+/* ================= liquid glass ================= */
+:root[data-theme=dark]{--glass:rgba(255,255,255,.06);--glass2:rgba(255,255,255,.1);--gline:rgba(255,255,255,.12);--ghi:rgba(255,255,255,.22)}
+:root{--glass:rgba(255,255,255,.55);--glass2:rgba(255,255,255,.75);--gline:rgba(255,255,255,.7);--ghi:rgba(255,255,255,.9)}
+html body:not(.loginmode){background:
+  radial-gradient(900px 600px at 8% -5%,#3b2a7a66,transparent 60%),
+  radial-gradient(800px 600px at 100% 20%,#0f5e7a55,transparent 60%),
+  radial-gradient(900px 700px at 40% 110%,#7a2a5a44,transparent 60%),var(--page);background-attachment:fixed}
+:root:not([data-theme=dark]) body:not(.loginmode){background:radial-gradient(900px 600px at 8% -5%,#c7b8ff88,transparent 60%),radial-gradient(800px 600px at 100% 20%,#a8e3f288,transparent 60%),radial-gradient(900px 700px at 40% 110%,#ffc7e188,transparent 60%),var(--page)}
+.side,.stile,.srow2,.pill,.kinds button,button.ghost,.ctable,.vsw button[aria-selected=true],.rars span,.ptools input,#sq,.pills select,.sheet .in,.lrow2,.data-glass{
+  background:var(--glass)!important;-webkit-backdrop-filter:blur(22px) saturate(1.6);backdrop-filter:blur(22px) saturate(1.6);
+  border:1px solid var(--gline)!important;box-shadow:inset 0 1px 0 var(--ghi),inset 0 -1px 0 rgba(0,0,0,.12),0 10px 30px -18px rgba(0,0,0,.6)}
+.side{border-width:0 1px 0 0!important}
+@media(hover:hover){.stile:hover,.srow2:hover,.pill:hover,.kinds button:hover{background:var(--glass2)!important}}
+.pill[aria-pressed=true],.kinds button[aria-selected=true]{background:linear-gradient(180deg,rgba(255,255,255,.95),rgba(225,232,255,.85))!important;color:#0d1426!important;border-color:#fff!important}
+.sart{background:rgba(0,0,0,.25)!important}
+.ctr{border-bottom-color:var(--gline)!important}
+.top{border-bottom-color:var(--gline)}
+@media(prefers-reduced-transparency:reduce){.side,.stile,.srow2,.pill,.ctable,.sheet .in{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--pocket)!important}}
+
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){.binder{transition:none}}
 </style></head><body>
@@ -472,5 +491,5 @@ input,select{border-radius:10px;border-width:1px;background:var(--pocket);border
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=34"></script>
-<script src="app.js?v=70"></script>
+<script src="app.js?v=71"></script>
 </body></html>
