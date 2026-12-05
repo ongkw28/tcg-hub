@@ -342,16 +342,24 @@ const SEREBII_LOGO = { SV9a: 'hotairarena', SV3a: 'ragingsurf', S7D: 'skyscrapin
   'SM1+': 'sunmoonstrengtheningpack', XY10: 'awakeningpsychicchampion', XY9: 'rageofthetornheavens', CP4: 'premiumchampionpackexmbreak',
   XY7: 'bandedring', CP2: 'legendaryshinycollection', BW6b: 'iceburn', BW6a: 'freezeshock', L3: 'bigsummitclash', SMP2: 'greatdetectivepikachu',
   SM6: 'forbiddenlightjp', 'SM3+': 'shininglegend', S10b: 'pokemongoxpokemoncardgame', SV11W: 'whiteflare-jp', SV11B: 'blackbolt-jp',
-  M6a: '30thcelebrationjapan', M7: 'auraseeker' };
+  M6a: '30thcelebrationjapan', M7: 'auraseeker', CP5: 'crueltraitor', VS1: 'vs', SM6: 'forbiddenlightjp' };
 const logoSlug = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
 const LOCAL_LOGO = { SV3a: 'logos/SV3a.png' };
-const jpLogo = s => { if (LOCAL_LOGO[s.id]) return LOCAL_LOGO[s.id]; if (CX_LOGO[s.id]) return `https://public.getcollectr.com/public-assets/catalog-groups/group_${CX_LOGO[s.id]}.png?optimizer=image&format=webp&width=600&quality=80`; const f = SEREBII_LOGO[s.id] || (s.en ? logoSlug(s.en) : ''); return f ? `https://www.serebii.net/card/logo/${f}.png` : ''; };
+const jpLogo = s => { if (LOCAL_LOGO[s.id]) return LOCAL_LOGO[s.id]; const f = SEREBII_LOGO[s.id] || (s.en ? logoSlug(s.en) : ''); return f ? `https://www.serebii.net/card/logo/${f}.png` : ''; };
+const cxLogo = id => CX_LOGO[id] ? `https://public.getcollectr.com/public-assets/catalog-groups/group_${CX_LOGO[id]}.png?optimizer=image&format=webp&width=600&quality=80` : '';
+// last resort for sets nobody has a logo for (vintage sets, decks, promos): a typeset wordmark of the Japanese name
+const WORD = {};
+window.tcgWordHtml = id => { const n = WORD[id] || id; const short = n.replace(/^(ポケモンカードゲーム|強化拡張パック|拡張パック)\s*/, '');
+  return `<span class="slogo tlogo" title="${esc(n)}"><b>${esc(short.length > 14 ? short.slice(0, 13) + '…' : short)}</b></span>`; };
+window.tcgLogoErr = img => { const id = img.dataset.k; const cx = cxLogo(id);
+  if (cx && img.src !== cx) { img.src = cx; img.parentNode.classList.add('wbg'); return; } img.parentNode.outerHTML = window.tcgWordHtml(id); };
 const JSYM = {};
 window.tcgSymHtml = id => { const s = JSYM[id]; return `<span class="sico jsym"><img src="https://s3.limitlesstcg.com/sets/jp/${esc(id)}.png" alt="" loading="lazy" onerror="this.parentNode.outerHTML=window.tcgThumbHtml(this.dataset.k)" data-k="${esc(id)}"></span>`; };
 function setIcon(gk, s) {
-  if (gk === 'pk' && (s.lang === 'ja' || s.thumbs) && jpLogo(s)) {
-    if (s.thumbs) THUMBSRC[s.id] = s;
-    return `<span class="slogo"><img src="${esc(jpLogo(s))}" alt="" loading="lazy" referrerpolicy="no-referrer" data-k="${esc(s.id)}" onerror="this.parentNode.outerHTML=window.tcgSymHtml(this.dataset.k)"></span>`;
+  if (gk === 'pk' && (s.lang === 'ja' || s.thumbs)) {
+    WORD[s.id] = s.name; const u = jpLogo(s) || cxLogo(s.id);
+    if (!u) return window.tcgWordHtml(s.id);
+    return `<span class="slogo${u === cxLogo(s.id) ? ' wbg' : ''}"><img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-k="${esc(s.id)}" onerror="window.tcgLogoErr(this)"></span>`;
   }
   // Japanese Pokémon sets: the set symbol from Limitless TCG, else a card thumbnail, else the code
   if (gk === 'pk' && (s.lang === 'ja' || s.thumbs)) {
