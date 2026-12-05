@@ -608,12 +608,12 @@ async function renderSet() {
     <div class="pstats">${stat('Full set value', money(full), 'gp')}${stat('Your cards are worth', money(x.v), 'gp')}${top && top.price ? stat('Most valuable', esc(top.name) + ` <small class="gp">${money(top.price)}</small>`) : ''}</div>
     ${enriching[sk(set)] ? '<p class="hint" id="enrich">Loading rarities & prices…</p>' : ''}
     <div class="ptools"><input id="q" type="search" placeholder="Search name or number" value="${esc(ui.q)}" aria-label="Search">
-      ${V === 'binder' ? '' : `<select id="sort" aria-label="Sort">${[['num', 'Sort: Number'], ['name', 'Sort: Name'], ['rarity', 'Sort: Rarity'], ['price', 'Sort: Price']].map(([k, n]) => `<option value="${k}"${ui.sort === k ? ' selected' : ''}>${n}</option>`).join('')}</select>
+      ${`<select id="sort" aria-label="Sort">${[['num', 'Sort: Number'], ['name', 'Sort: Name'], ['rarity', 'Sort: Rarity'], ['price', 'Sort: Price']].map(([k, n]) => `<option value="${k}"${ui.sort === k ? ' selected' : ''}>${n}</option>`).join('')}</select>
       <div class="seg3">${[['all', 'All'], ['missing', 'Missing'], ['owned', 'Owned'], ['want', 'Wishlist']].map(([k, n]) => pill(k, n, ui.filter, 'data-filt')).join('')}</div>`}
       <div class="vsw" role="tablist">${[['grid', 'Grid'], ['table', 'Table'], ['binder', 'Binder']].map(([k, n]) => `<button role="tab" data-view="${k}" aria-selected="${V === k}">${n}</button>`).join('')}</div></div>
-    ${V !== 'binder' && rchips ? `<div class="rchips">${rchips}</div>` : ''}
+    ${rchips ? `<div class="rchips">${rchips}</div>` : ''}
     ${set.game === 'lc' ? `<label class="fopt"><input type="checkbox" id="lcfoil"${foilsOn() ? ' checked' : ''}> Track cold foils as separate cards</label>` : ''}
-    ${V === 'binder' ? binderView(set, cards) : !list.length ? '<div class="empty">No cards match.</div>' : V === 'table' ? table() : `<div class="grid big">${list.map(c => cardTile(set, c)).join('')}</div>`}</div>`;
+    ${V === 'binder' ? (list.length ? binderView(set, list) : '<div class="empty">No cards match.</div>') : !list.length ? '<div class="empty">No cards match.</div>' : V === 'table' ? table() : `<div class="grid big">${list.map(c => cardTile(set, c)).join('')}</div>`}</div>`;
   window.scrollTo(0, scrollY); fitBook();
 }
 
@@ -940,7 +940,7 @@ $('view').addEventListener('click', async e => {
       if (S.own[k]) delete S.own[k]; else S.own[k] = 1; save();
       tile.classList.toggle('own', !!S.own[k]); 
       const qb = tile.querySelector('.q'); if (qb) qb.remove();
-      if (ui.page === 'set' && VIEW() === 'binder' && S.settings.gaps === false) { renderSet(); return; }
+      if (ui.page === 'set' && VIEW() === 'binder' && (S.settings.gaps === false || ui.filter !== 'all')) { renderSet(); return; }
       if (ui.page === 'set') { updateSetStats(set); if ((ui.filter === 'missing' && S.own[k]) || (ui.filter === 'owned' && !S.own[k])) { tile.classList.add('gone'); setTimeout(() => { tile.remove(); if (!document.querySelector('#view .grid .c, #view .ctr.c')) renderSet(); }, 260); } }
       else if (ui.page === 'missing' && S.own[k]) {   // no longer missing: fade it out of the list
         toast('Collected: ' + c.name); tile.classList.add('gone');
