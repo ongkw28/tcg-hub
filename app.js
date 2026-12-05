@@ -429,7 +429,7 @@ async function renderGame() {
   $('title').textContent = 'TCG Hub';
   // Pokémon banner: a panorama of full-art illustrations from the chase cards
   const art = gk === 'pk' ? (lang === 'ja' ? [CHASE.pkja[3], CHASE.pkja[0], CHASE.pkja[7], CHASE.pkja[11], CHASE.pkja[5], CHASE.pkja[13]] : [CHASE.pk[1], CHASE.pk[5], CHASE.pk[0], CHASE.pk[3], CHASE.pk[11], CHASE.pk[6]]) : null;
-  const head = `<div class="ghead g-${gk}${art ? ' banner' : ''}">${art ? sceneSVG() + '<div class="barc" id="barc"></div>' : ''}<h2>${g.name}</h2>
+  const head = `<div class="ghead g-${gk}${art ? ' banner' : ''}">${art ? '<div class="barc" id="barc"></div>' : ''}<h2>${g.name}</h2>
     <button class="langtag" data-p-go="settings" title="Change in Settings"><span class="lflag">${FLAG[lang]}</span><span class="ltxt"><small>Collecting</small>${lang === 'ja' ? '日本語 Japanese' : 'English'}</span></button></div>
     <div class="row" style="margin:12px 0"><input id="sq" type="search" placeholder="Search ${LBL[lang]} ${g.name} sets${lang === 'ja' && gk === 'pk' ? ' (English or Japanese name)' : ''}" value="${esc(ui.setQ)}" aria-label="Search sets"></div>`;
   let sets = setsCache[key];

@@ -122,11 +122,11 @@ body{padding-bottom:env(safe-area-inset-bottom)}
 .ghead.banner h2{color:#fff;letter-spacing:-.5px}
 .scene{position:absolute;inset:0;width:100%;height:100%;z-index:-2}
 .ghead.banner{min-height:clamp(200px,24vw,250px)}
-.barc{position:absolute;top:0;bottom:0;left:22%;right:0;z-index:-1;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 18%,#000 88%,transparent);mask-image:linear-gradient(90deg,transparent,#000 18%,#000 88%,transparent)}
+.barc{position:absolute;top:0;bottom:0;left:0;right:0;z-index:-1;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
 .barc img{position:absolute;left:50%;top:16px;width:clamp(96px,10.5vw,132px);aspect-ratio:63/88;object-fit:cover;border-radius:7px;box-shadow:0 14px 28px -12px #000e;transform-origin:50% 50%}
 .ghead.banner .scene .wisp{display:none}
 @media(max-width:640px){.barc{left:0}.barc img{width:92px}}
-.ghead.banner::after{z-index:0;pointer-events:none;background:linear-gradient(90deg,#090b24e6 0%,#090b2499 26%,transparent 50%),linear-gradient(0deg,#090b24cc,transparent 45%)!important}
+.ghead.banner::after{z-index:0;pointer-events:none;background:linear-gradient(0deg,#0b0d12e6,transparent 50%)!important}
 .ghead.banner h2,.ghead.banner .langtag{position:relative;z-index:1}
 @media(prefers-reduced-motion:no-preference){
  .scene .wisp{animation:bob 7s ease-in-out infinite;transform-box:fill-box}
@@ -374,5 +374,5 @@ label{display:block;font-size:14px;font-weight:600;margin:14px 0 6px}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=34"></script>
-<script src="app.js?v=64"></script>
+<script src="app.js?v=65"></script>
 </body></html>
