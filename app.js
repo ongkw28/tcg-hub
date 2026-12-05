@@ -884,6 +884,7 @@ applyTheme();
 
 /* ---------- routing ---------- */
 function render() {
+  document.body.classList.remove('bmode');
   document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-current', b.dataset.p === ui.page || ((ui.page === 'game' || ui.page === 'set') && b.dataset.p === 'games')));
   document.body.classList.toggle('hubmode', ui.page === 'games');
   const ob = $('hdrOut'); if (ob) { ob.hidden = !cloud.signedIn(); const ls = ob.querySelector('span'); if (ls) ls.textContent = cloud.who() ? 'Log out (' + cloud.who() + ')' : 'Log out'; }
