@@ -429,7 +429,7 @@ async function renderGame() {
   $('title').textContent = 'TCG Hub';
   // Pokémon banner: a panorama of full-art illustrations from the chase cards
   const art = gk === 'pk' ? (lang === 'ja' ? [CHASE.pkja[3], CHASE.pkja[0], CHASE.pkja[7], CHASE.pkja[11], CHASE.pkja[5], CHASE.pkja[13]] : [CHASE.pk[1], CHASE.pk[5], CHASE.pk[0], CHASE.pk[3], CHASE.pk[11], CHASE.pk[6]]) : null;
-  const head = `<div class="ghead g-${gk}${art ? ' banner' : ''}">${art ? '<div class="barc" id="barc"></div>' : ''}<h2>${g.name}</h2>
+  const head = `<div class="ghead g-${gk}${art ? ' banner' : ''}">${art ? '<div class="bamb" id="bamb"><i></i><i></i></div><div class="barc" id="barc"></div>' : ''}<h2>${g.name}</h2>
     <button class="langtag" data-p-go="settings" title="Change in Settings"><span class="lflag">${FLAG[lang]}</span><span class="ltxt"><small>Collecting</small>${lang === 'ja' ? '日本語 Japanese' : 'English'}</span></button></div>
     <div class="row" style="margin:12px 0"><input id="sq" type="search" placeholder="Search ${LBL[lang]} ${g.name} sets${lang === 'ja' && gk === 'pk' ? ' (English or Japanese name)' : ''}" value="${esc(ui.setQ)}" aria-label="Search sets"></div>`;
   let sets = setsCache[key];
@@ -778,7 +778,7 @@ function runArc(el, list, o) {
       im.style.transform = `translate(calc(-50% + ${x.toFixed(2)}px), ${y.toFixed(2)}px) rotate(${a.toFixed(3)}deg)`;
     });
   };
-  measure(); place();
+  measure(); place(); if (o.onCenter) { o._c = Math.round(pos) % n; o.onCenter(list[o._c]); }
   cancelAnimationFrame(arcRAF[o.key]);
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const hold = () => { paused = true; clearTimeout(resume); };
@@ -791,7 +791,7 @@ function runArc(el, list, o) {
   const tick = now => {
     if (!document.body.contains(el)) return;
     const dt = last ? Math.min(0.1, (now - last) / 1000) : 0; last = now;
-    if (!paused) { pos = (pos + dt * o.speed) % n; arcPos[o.key] = pos; place(); }
+    if (!paused) { pos = (pos + dt * o.speed) % n; arcPos[o.key] = pos; place(); if (o.onCenter) { const c = Math.round(pos) % n; if (c !== o._c) { o._c = c; o.onCenter(list[c]); } } }
     arcRAF[o.key] = requestAnimationFrame(tick);
   };
   arcRAF[o.key] = requestAnimationFrame(tick);
@@ -817,7 +817,10 @@ async function bannerList(lang) {
 async function startBanner(lang) {
   const el = $('barc'); if (!el) return;
   const list = await bannerList(lang); if (!document.body.contains(el)) return;
-  runArc(el, list, { key: 'banner', step: 3.4, speed: 0.12, R: w => Math.max(1100, w * 1.6), span: 34, zone: el.closest('.ghead') });
+  runArc(el, list, { key: 'banner', step: 3.4, speed: 0.12, R: w => Math.max(1100, w * 1.6), span: 34, zone: el.closest('.ghead'), onCenter: u => {
+    // ambient backdrop: a soft, blurred glow taken from the card in the middle, cross-faded as the fan turns
+    const amb = $('bamb'); if (!amb) return; const [a, b] = amb.children; const on = a.classList.contains('on') ? a : b, off = on === a ? b : a;
+    const im = new Image(); im.onload = () => { off.style.backgroundImage = `url("${u}")`; off.classList.add('on'); on.classList.remove('on'); }; im.src = u; } });
 }
 
 /* ---------- light / dark mode ---------- */
