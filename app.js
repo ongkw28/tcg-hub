@@ -429,12 +429,12 @@ async function renderGame() {
   $('title').textContent = 'TCG Hub';
   // Pokémon banner: a panorama of full-art illustrations from the chase cards
   const art = gk === 'pk' ? (lang === 'ja' ? [CHASE.pkja[3], CHASE.pkja[0], CHASE.pkja[7], CHASE.pkja[11], CHASE.pkja[5], CHASE.pkja[13]] : [CHASE.pk[1], CHASE.pk[5], CHASE.pk[0], CHASE.pk[3], CHASE.pk[11], CHASE.pk[6]]) : null;
-  const head = `<div class="ghead g-${gk}${art ? ' banner' : ''}">${art ? sceneSVG() : ''}<h2>${g.name}</h2>
+  const head = `<div class="ghead g-${gk}${art ? ' banner' : ''}">${art ? sceneSVG() + '<div class="barc" id="barc"></div>' : ''}<h2>${g.name}</h2>
     <button class="langtag" data-p-go="settings" title="Change in Settings"><span class="lflag">${FLAG[lang]}</span><span class="ltxt"><small>Collecting</small>${lang === 'ja' ? '日本語 Japanese' : 'English'}</span></button></div>
     <div class="row" style="margin:12px 0"><input id="sq" type="search" placeholder="Search ${LBL[lang]} ${g.name} sets${lang === 'ja' && gk === 'pk' ? ' (English or Japanese name)' : ''}" value="${esc(ui.setQ)}" aria-label="Search sets"></div>`;
   let sets = setsCache[key];
   if (!sets) {
-    $('view').innerHTML = head + '<p class="hint">Loading sets…</p>';
+    $('view').innerHTML = head + '<p class="hint">Loading sets…</p>'; if (art) startBanner(lang);
     try { sets = setsCache[key] = await g.sets(lang); idb.set('sets2:' + key, sets).catch(() => {}); }
     catch (e) { sets = await idb.get('sets2:' + key).catch(() => null); if (sets) setsCache[key] = sets; else { if (ui.page === 'game') $('view').innerHTML = head + `<div class="empty">Couldn't reach the ${g.name} card database (${esc(e.message)}). Check your connection and try again.</div>`; return; } }
   }
@@ -457,6 +457,7 @@ async function renderGame() {
   const chips = `<div class="kinds" role="tablist" aria-label="Which sets">${kinds.map(([k, n]) => `<button role="tab" data-kind="${k}" aria-selected="${kindF === k}">${n}</button>`).join('')}</div>`;
   $('view').innerHTML = head + chips + (lang === 'ja' && LANGNOTE[gk] ? `<p class="hint">${LANGNOTE[gk]}</p>` : '') + (lang === 'ja' && gk === 'pk' ? '<p class="hint">Japanese prices are Cardmarket (€) converted to approx. USD.</p>' : '')
     + (list.length ? html : '<div class="empty">No sets match.</div>');
+  if (art) startBanner(lang);
 }
 
 /* ---------- binder view: the set laid out page by page ---------- */
@@ -749,7 +750,7 @@ const CHASE = {
   op: ["OP09-118_p2", "EB02-061_p2", "OP05-119_r2", "OP05-119_p2", "OP09-119_p2", "OP06-118_r1", "OP01-016_p8", "OP06-119_p3", "OP06-118_p2", "OP09-093_p2", "OP09-004_p2", "EB01-006_p2", "OP07-051_p2", "OP01-120_p2"].map(id => `https://optcgapi.com/media/static/Card_Images/${id}.jpg`)
 };
 const CHASE_OP_OK = true;
-let arcRAF = null;
+const arcRAF = {}, arcPos = {};
 function startArc() {
   const el = $('arc'); if (!el) return;
   // pattern: Pokémon, Lorcana, One Piece, repeat; Pokémon alternates English and Japanese
@@ -758,15 +759,19 @@ function startArc() {
     list.push(i % 2 ? CHASE.pkja[(i >> 1) % CHASE.pkja.length] : CHASE.pk[(i >> 1) % CHASE.pk.length], CHASE.lc[i % CHASE.lc.length]);
     if (CHASE_OP_OK) list.push(CHASE.op[i % CHASE.op.length]);
   }
+  runArc(el, list, { key: 'login', step: 5.6, speed: 0.22, R: w => Math.max(760, w * 1.25), span: 62 });
+}
+// a rotating fan of cards along a wide arc; hovering or touching holds it still
+function runArc(el, list, o) {
   el.innerHTML = list.map(u => `<img src="${u}" alt="" decoding="async" onerror="this.style.visibility='hidden'">`).join('');
-  const imgs = [...el.children], n = imgs.length, step = 5.6;   // degrees between neighbouring cards
-  let pos = 0, last = 0, R = 900, paused = false, resume = null;
-  const measure = () => { R = Math.max(760, el.clientWidth * 1.25); };
+  const imgs = [...el.children], n = imgs.length, step = o.step;
+  let pos = (arcPos[o.key] || 0) % n, last = 0, R = 900, paused = false, resume = null;
+  const measure = () => { R = o.R(el.clientWidth); };
   const place = () => {
     imgs.forEach((im, i) => {
       let k = ((i - pos) % n + n) % n; if (k > n / 2) k -= n;
       const a = k * step;
-      if (Math.abs(a) > 62) { if (im.style.opacity !== '0') im.style.opacity = 0; return; }
+      if (Math.abs(a) > o.span) { if (im.style.opacity !== '0') im.style.opacity = 0; return; }
       const rad = a * Math.PI / 180, x = Math.sin(rad) * R, y = R - Math.cos(rad) * R;
       im.style.opacity = 1;
       im.style.zIndex = 500 + Math.round(k * 10);   // each card sits on the one to its left, like a fanned hand
@@ -774,24 +779,45 @@ function startArc() {
     });
   };
   measure(); place();
-  cancelAnimationFrame(arcRAF);
+  cancelAnimationFrame(arcRAF[o.key]);
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  // hovering or touching the carousel holds it still on the cards you're looking at
   const hold = () => { paused = true; clearTimeout(resume); };
   const release = (delay) => { clearTimeout(resume); resume = setTimeout(() => { paused = false; }, delay); };
-  el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') hold(); });
-  el.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') release(150); });
-  el.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') { hold(); release(4000); } });   // a tap holds it briefly
-  ['pointerup', 'pointercancel'].forEach(t => el.addEventListener(t, e => { if (e.pointerType !== 'mouse') release(1500); }));
-  const speed = 0.22;   // cards per second: a slow, steady rotation
+  const zone = o.zone || el;
+  zone.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') hold(); });
+  zone.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') release(150); });
+  zone.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') { hold(); release(4000); } });
+  ['pointerup', 'pointercancel'].forEach(t => zone.addEventListener(t, e => { if (e.pointerType !== 'mouse') release(1500); }));
   const tick = now => {
     if (!document.body.contains(el)) return;
     const dt = last ? Math.min(0.1, (now - last) / 1000) : 0; last = now;
-    if (!paused) { pos = (pos + dt * speed) % n; place(); }
-    arcRAF = requestAnimationFrame(tick);
+    if (!paused) { pos = (pos + dt * o.speed) % n; arcPos[o.key] = pos; place(); }
+    arcRAF[o.key] = requestAnimationFrame(tick);
   };
-  arcRAF = requestAnimationFrame(tick);
+  arcRAF[o.key] = requestAnimationFrame(tick);
   addEventListener('resize', () => { measure(); place(); });
+}
+// Pokémon banner: Art Rares and above, pulled live from TCGdex (cached for offline), shuffled for variety
+const BANNER_RAR = ['Illustration rare', 'Special illustration rare', 'Hyper rare', 'Mega Hyper Rare', 'Character Rare', 'Character Super Rare'];
+const bannerCards = {};
+async function bannerList(lang) {
+  if (bannerCards[lang]) return bannerCards[lang];
+  let pool = await idb.get('banner:' + lang).catch(() => null);
+  if (!pool || !pool.t || Date.now() - pool.t > 7 * 864e5) {
+    try {
+      const got = await Promise.all(BANNER_RAR.map(r => getJSON(`https://api.tcgdex.net/v2/${lang}/cards?rarity=${encodeURIComponent(r)}`).catch(() => [])));
+      const urls = [...new Set(got.flat().filter(c => c.image).map(c => c.image + '/high.webp'))];
+      if (urls.length > 30) { pool = { t: Date.now(), urls }; idb.set('banner:' + lang, pool).catch(() => {}); }
+    } catch (e) {}
+  }
+  const urls = (pool && pool.urls) || (lang === 'ja' ? CHASE.pkja : CHASE.pk);
+  const a = urls.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return bannerCards[lang] = a.slice(0, 70);
+}
+async function startBanner(lang) {
+  const el = $('barc'); if (!el) return;
+  const list = await bannerList(lang); if (!document.body.contains(el)) return;
+  runArc(el, list, { key: 'banner', step: 6.5, speed: 0.12, R: w => Math.max(900, w * 1.4), span: 46, zone: el.closest('.ghead') });
 }
 
 /* ---------- light / dark mode ---------- */
