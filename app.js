@@ -859,7 +859,7 @@ applyTheme();
 function render() {
   document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-current', b.dataset.p === ui.page || ((ui.page === 'game' || ui.page === 'set') && b.dataset.p === 'games')));
   document.body.classList.toggle('hubmode', ui.page === 'games');
-  const ob = $('hdrOut'); if (ob) { ob.hidden = !cloud.signedIn(); ob.title = cloud.who() ? 'Signed in as ' + cloud.who() : ''; }
+  const ob = $('hdrOut'); if (ob) { ob.hidden = !cloud.signedIn(); const ls = ob.querySelector('span'); if (ls) ls.textContent = cloud.who() ? 'Log out (' + cloud.who() + ')' : 'Log out'; }
   const gate = cloud.needsLogin() || cloud.waiting();
   document.body.classList.toggle('loginmode', gate);
   if (gate) { $('view').innerHTML = cloud.waiting() ? '<p class="hint" style="text-align:center;margin-top:30vh">Loading…</p>' : cloud.loginScreen(); startArc(); return; }
