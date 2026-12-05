@@ -510,13 +510,13 @@ function binderView(set, cards) {
 // size the pockets so the whole spread fits on screen without scrolling
 function fitBook() {
   const b = $('book'); if (!b) return;
-  const top = b.getBoundingClientRect().top + scrollY, availH = innerHeight - 70, rows = ROWSP(), cols = COLSP(), per = b.classList.contains('two') ? 2 : 1;
+  const top = b.getBoundingClientRect().top + scrollY, availH = innerHeight - 110, rows = ROWSP(), cols = COLSP(), per = b.classList.contains('two') ? 2 : 1;
   const gap = 8, pad = 14;
   const hCard = (availH - pad * 2 - gap * (rows - 1)) / rows;
   const wAvail = (b.parentNode.clientWidth - 100 - (per - 1) * 18) / per;
   const wCard = (wAvail - pad * 2 - gap * (cols - 1)) / cols;
   b.style.setProperty('--cw', Math.max(48, Math.min(wCard, hCard * 63 / 88)) + 'px');
-  if (b.dataset.scrolled !== '1') { b.dataset.scrolled = '1'; const y = b.getBoundingClientRect().top + scrollY - 20; if (Math.abs(scrollY - y) > 40 && ui._fitScroll) scrollTo({ top: y }); }
+  if (ui._fitScroll) { ui._fitScroll = false; const o = document.querySelector('.bopts'); if (o) scrollTo({ top: o.getBoundingClientRect().top + scrollY - 12 }); }
 }
 addEventListener('resize', fitBook);
 let bookFlip = 0;
@@ -526,7 +526,7 @@ function flipBook(dir) {
   const n = (gaps ? visible(set) : visible(set).filter(c => qty(set, c))).length, total = Math.ceil(n / PERP());
   const next = (bookPage[k] || 0) + dir * per;
   if (next < 0 || next >= total) return;
-  bookPage[k] = next; bookFlip = dir; ui.q = '';
+  bookPage[k] = next; bookFlip = dir; ui.q = ''; ui._fitScroll = true;
   renderSet().then(() => { bookFlip = 0; });
 }
 // arrow keys and swipes turn the pages
@@ -912,10 +912,10 @@ $('view').addEventListener('click', async e => {
   const fl = t.closest('[data-flip]'); if (fl) { flipBook(+fl.dataset.flip); return; }
   if (t.id === 'pmore') { const d = $('pdrop'); d.hidden = !d.hidden; t.setAttribute('aria-expanded', !d.hidden); return; }
   const rc = t.closest('.rchip'); if (rc) { ui.rarity = ui.rarity === rc.dataset.r ? '' : rc.dataset.r; renderSet(); return; }
-  const pk2 = t.closest('[data-pockets]'); if (pk2) { S.settings.pockets = +pk2.dataset.pockets; save(); renderSet(); return; }
+  const pk2 = t.closest('[data-pockets]'); if (pk2) { S.settings.pockets = +pk2.dataset.pockets; save(); ui._fitScroll = true; renderSet(); return; }
   const so = t.closest('[data-sort]'); if (so) { ui.sort = so.dataset.sort; renderSet(); return; }
   const fi = t.closest('[data-filt]'); if (fi) { ui.filter = fi.dataset.filt; renderSet(); return; }
-  const vw = t.closest('[data-view]'); if (vw) { S.settings.view = vw.dataset.view; save(); renderSet(); return; }
+  const vw = t.closest('[data-view]'); if (vw) { S.settings.view = vw.dataset.view; save(); ui._fitScroll = vw.dataset.view === 'binder'; renderSet(); return; }
   const lg = t.closest('[data-lang]'); if (lg) { ui.lang = lg.dataset.lang; ui.setQ = ''; render(); return; }
   const go = t.closest('[data-go]'); if (go) { ui.page = go.dataset.go; render(); scrollTo(0, 0); return; }
   const sr = t.closest('[data-set]');
