@@ -122,6 +122,11 @@ function setKind(gk, s) {
 const jpEnglish = s => { const id = String(s.id).toUpperCase(); if (/^CS/.test(id)) return ''; return JPEN_ID[id] || JPEN_NAME[s.name] || ''; };
 
 /* ---------- game adapters ---------- */
+// Collectr (used with permission): their API blocks other websites, so new sets are bundled as a snapshot
+let cxSets = null;
+const getCX = async () => cxSets || (cxSets = await fetch('data/collectr-jp.json').then(r => r.json()).then(j => j.sets).catch(() => []));
+const cxImg = (pid, w) => `https://public.getcollectr.com/public-assets/products/product_${pid}.jpg?optimizer=image&format=webp&width=${w}&quality=80`;
+const CX_LOGO = { M7: 24956, M6a: 24721, M6: 24791, M5: 24711, M4: 24653, M3: 24600, M2a: 24499, M2: 24459, M1S: 24400, M1L: 24399, SV11W: 24350, SV11B: 24349, SV10: 24310, SV9a: 24260 };
 const GAMES = {
   pk: {
     name: 'Pokémon', color: 'var(--pk)', langs: ['en', 'ja'],
@@ -140,6 +145,11 @@ const GAMES = {
             .map(n => `https://assets.tcgdex.net/ja/${d.id}/${s.id}/${String(n).padStart(3, '0')}/low.webp`)
               .concat(s.cardCount.total ? [`https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/${s.id}/${s.id}_${s.cardCount.total}_R_JP_LG.png`, `https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/${s.id}/${s.id}_1_R_JP_LG.png`] : []) : null }));
       });
+      if (lang === 'ja') {   // add sets TCGdex hasn't listed yet, from the Collectr snapshot
+        const cx = await getCX(); const mi = series.findIndex(x => x.id === 'M');
+        cx.forEach(c => { if (!out.some(o => o.id === c.id)) out.push({ id: c.id, name: c.name, en: c.en, code: c.id, total: c.total, all: c.all, icon: '', logo: '', group: c.group, order: (mi < 0 ? 0 : mi) * 1000 + 999, cx: 1,
+          thumbs: [cxImg(c.cards[c.cards.length - 1][4], 400)] }); });
+      }
       if (lang === 'ja') {   // JP: newest era first, then set number high → low (SV11W, SV10, SV9a…)
         const ERA = ['M', 'SV', 'S', 'SM', 'XYb', 'XY', 'BW', 'L', 'PCG', 'ADV', 'e', 'web', 'VS', 'neo', 'PMCG'];
         const rank = s => { const i = ERA.indexOf(series[Math.floor(s.order / 1000)].id); return i < 0 ? 99 : i; };
@@ -150,6 +160,8 @@ const GAMES = {
     },
     async cards(id, set) {
       const lang = set && set.lang || 'en';
+      const cx = lang === 'ja' && (await getCX()).find(c => c.id === id);
+      if (cx) return cx.cards.map(([n, name, r, price, pid]) => ({ id: id + '-' + n, n: String(n).padStart(3, '0'), name, r, price, img: cxImg(pid, 400), imgL: cxImg(pid, 1200) }));
       const s = await getJSON(`https://api.tcgdex.net/v2/${lang}/sets/${encodeURIComponent(id)}`);
       const alt = String(id).replace(/^([a-z]+)0(\d)/i, '$1$2').replace('.5', 'pt5');
       return (s.cards || []).map(c => {
@@ -162,6 +174,7 @@ const GAMES = {
       });
     },
     async enrich(c, set) {
+      if (set && set.cx) return;
       const lang = set && set.lang || 'en';
       const d = await getJSON(`https://api.tcgdex.net/v2/${lang}/cards/${encodeURIComponent(c.id)}`, 2);
       c.r = d.rarity || '';
@@ -332,7 +345,7 @@ const SEREBII_LOGO = { SV9a: 'hotairarena', SV3a: 'ragingsurf', S7D: 'skyscrapin
   M6a: '30thcelebrationjapan', M7: 'auraseeker' };
 const logoSlug = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
 const LOCAL_LOGO = { SV3a: 'logos/SV3a.png' };
-const jpLogo = s => { if (LOCAL_LOGO[s.id]) return LOCAL_LOGO[s.id]; const f = SEREBII_LOGO[s.id] || (s.en ? logoSlug(s.en) : ''); return f ? `https://www.serebii.net/card/logo/${f}.png` : ''; };
+const jpLogo = s => { if (LOCAL_LOGO[s.id]) return LOCAL_LOGO[s.id]; if (CX_LOGO[s.id]) return `https://public.getcollectr.com/public-assets/catalog-groups/group_${CX_LOGO[s.id]}.png?optimizer=image&format=webp&width=600&quality=80`; const f = SEREBII_LOGO[s.id] || (s.en ? logoSlug(s.en) : ''); return f ? `https://www.serebii.net/card/logo/${f}.png` : ''; };
 const JSYM = {};
 window.tcgSymHtml = id => { const s = JSYM[id]; return `<span class="sico jsym"><img src="https://s3.limitlesstcg.com/sets/jp/${esc(id)}.png" alt="" loading="lazy" onerror="this.parentNode.outerHTML=window.tcgThumbHtml(this.dataset.k)" data-k="${esc(id)}"></span>`; };
 function setIcon(gk, s) {
