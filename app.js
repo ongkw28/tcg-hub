@@ -541,14 +541,16 @@ function flipBook(dir) {
     const front = src.cloneNode(true); front.classList.add('face', 'front'); front.removeAttribute('id');
     const back = document.createElement('div'); back.className = 'bpage2 face back';
     leaf.append(front, back);
+    const under = dir > 0 ? pages[0] : pages[pages.length - 1]; leaf._under = under && per > 1 ? under.innerHTML : null;
   }
   bookPage[k] = next; ui._fitScroll = true;
   renderSet().then(() => {
     const nb = $('book'); if (!leaf || !nb) return;
     const np = [...nb.querySelectorAll('.bpage2')], land = dir > 0 ? np[0] : np[np.length - 1];
-    if (land && per > 1) { leaf.querySelector('.back').innerHTML = land.innerHTML; land.style.visibility = 'hidden'; }
+    // the side the leaf lands on keeps showing the old page until the leaf covers it
+    if (land && per > 1) { const fresh = land.innerHTML; leaf.querySelector('.back').innerHTML = fresh; if (leaf._under != null) { land.innerHTML = leaf._under; setTimeout(() => { land.innerHTML = fresh; }, 360); } }
     nb.appendChild(leaf);
-    leaf.addEventListener('animationend', () => { leaf.remove(); if (land) land.style.visibility = ''; }, { once: true });
+    leaf.addEventListener('animationend', () => leaf.remove(), { once: true });
   });
 }
 // arrow keys and swipes turn the pages
