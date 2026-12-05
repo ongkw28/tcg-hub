@@ -353,7 +353,10 @@ label{display:block;font-size:14px;font-weight:600;margin:14px 0 6px}
 :root[data-theme=dark]{--page:#1c1f26;--pocket:#262a33;--sleeve:#2e333d;--ink:#eceff4;--mut:#99a1af;--line:#353b47;--acc:#8fb0ff;--gp:#4ade80}
 :root{--acc:#2f5fd0;--gp:#15803d;--rad:12px}
 :root[data-theme=dark] .side{background:#16181e;border-color:#262a33}
-:root[data-theme=dark] .side nav button[aria-current=true]{background:#262a33;color:#fff;box-shadow:inset 3px 0 0 var(--acc)}
+.side nav button[aria-current=true],:root[data-theme=dark] .side nav button[aria-current=true]{background:none!important;box-shadow:none!important;color:var(--acc)}
+.side button,.side button:hover{background:none!important}
+@media(hover:hover){.side button:hover{color:var(--ink)}}
+.side nav button[aria-current=true] span{color:var(--ink)}
 .top{border-bottom:1px solid var(--line)}
 button{border-radius:10px;border-width:1px;border-color:var(--line)}
 button.ghost{background:var(--pocket);border-color:transparent;font-size:14px;min-height:40px}
@@ -469,5 +472,5 @@ input,select{border-radius:10px;border-width:1px;background:var(--pocket);border
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=34"></script>
-<script src="app.js?v=69"></script>
+<script src="app.js?v=70"></script>
 </body></html>

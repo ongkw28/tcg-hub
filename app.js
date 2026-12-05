@@ -110,6 +110,7 @@ const JPEN_ID = { ADV1: 'Expansion Pack (ADV)', CP5: 'Mythical & Legendary Dream
 function setKind(gk, s) {
   const id = String(s.id), nm = (s.name || '') + ' ' + (s.en || ''), n = s.total || s.all || 0;
   if (gk === 'pk') {
+    if (/celebration/i.test(nm) && !/deck|デッキ|セット|classic collection|promo|プロモ/i.test(nm)) return 'main';   // 25th & 30th Celebration count as main sets
     if (/promo|プロモ|starter|スタート|スターター|deck|デッキ|box|ボックス|セット|energy|trainer kit|collection|コレクション|futsal|mcdonald|celebration/i.test(nm) && !/^(sv|s|sm|xy|bw)\d+a?$/i.test(id)) return 'other';
     if (/^(me|sv|swsh|sm|xy|bw|dp|pl|hgss|ex|base|gym|neo|ecard)\d+(\.5)?$/i.test(id) && n >= 50) return 'main';
     if (/^(M|SV|S|SM|XY|BW)\d+[a-zA-Z]?$/.test(id) && n >= 40) return 'main';
