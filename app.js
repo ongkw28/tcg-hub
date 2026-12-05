@@ -429,13 +429,13 @@ async function renderGame() {
   const gk = ui.game, g = GAMES[gk], lang = ui.lang = gameLang(gk), key = gk + ':' + lang;
   $('title').textContent = 'TCG Hub';
   // Pokémon banner: a panorama of full-art illustrations from the chase cards
-  const art = gk === 'pk' ? (lang === 'ja' ? [CHASE.pkja[3], CHASE.pkja[0], CHASE.pkja[7], CHASE.pkja[11], CHASE.pkja[5], CHASE.pkja[13]] : [CHASE.pk[1], CHASE.pk[5], CHASE.pk[0], CHASE.pk[3], CHASE.pk[11], CHASE.pk[6]]) : null;
+  const art = true;   // every game gets the rotating chase-card banner
   const head = `<div class="ghead g-${gk}${art ? ' banner' : ''}">${art ? '<div class="bamb" id="bamb"><i></i><i></i></div><div class="barc" id="barc"></div>' : ''}<h2>${g.name}</h2>
     <button class="langtag" data-p-go="settings" title="Change in Settings"><span class="lflag">${FLAG[lang]}</span><span class="ltxt"><small>Collecting</small>${lang === 'ja' ? '日本語 Japanese' : 'English'}</span></button></div>
     <div class="row" style="margin:12px 0"><input id="sq" type="search" placeholder="Search ${LBL[lang]} ${g.name} sets${lang === 'ja' && gk === 'pk' ? ' (English or Japanese name)' : ''}" value="${esc(ui.setQ)}" aria-label="Search sets"></div>`;
   let sets = setsCache[key];
   if (!sets) {
-    $('view').innerHTML = head + '<p class="hint">Loading sets…</p>'; if (art) startBanner(lang);
+    $('view').innerHTML = head + '<p class="hint">Loading sets…</p>'; if (art) startBanner(gk, lang);
     try { sets = setsCache[key] = await g.sets(lang); idb.set('sets2:' + key, sets).catch(() => {}); }
     catch (e) { sets = await idb.get('sets2:' + key).catch(() => null); if (sets) setsCache[key] = sets; else { if (ui.page === 'game') $('view').innerHTML = head + `<div class="empty">Couldn't reach the ${g.name} card database (${esc(e.message)}). Check your connection and try again.</div>`; return; } }
   }
@@ -471,7 +471,7 @@ async function renderGame() {
   const chips = `<div class="kinds" role="tablist" aria-label="Which sets">${kinds.map(([k, n]) => `<button role="tab" data-kind="${k}" aria-selected="${kindF === k}">${n}</button>`).join('')}</div>`;
   $('view').innerHTML = head + chips + (lang === 'ja' && LANGNOTE[gk] ? `<p class="hint">${LANGNOTE[gk]}</p>` : '')
     + (list.length ? html : '<div class="empty">No sets match.</div>');
-  if (art) startBanner(lang);
+  if (art) startBanner(gk, lang);
 }
 
 /* ---------- binder view: the set laid out page by page ---------- */
@@ -871,23 +871,33 @@ function runArc(el, list, o) {
 // Pokémon banner: Art Rares and above, pulled live from TCGdex (cached for offline), shuffled for variety
 const BANNER_RAR = ['Illustration rare', 'Special illustration rare', 'Hyper rare', 'Mega Hyper Rare', 'Character Rare', 'Character Super Rare'];
 const bannerCards = {};
-async function bannerList(lang) {
-  if (bannerCards[lang]) return bannerCards[lang];
-  let pool = await idb.get('banner:' + lang).catch(() => null);
-  if (!pool || !pool.t || Date.now() - pool.t > 7 * 864e5) {
-    try {
-      const got = await Promise.all(BANNER_RAR.map(r => getJSON(`https://api.tcgdex.net/v2/${lang}/cards?rarity=${encodeURIComponent(r)}`).catch(() => [])));
-      const urls = [...new Set(got.flat().filter(c => c.image).map(c => c.image + '/high.webp'))];
-      if (urls.length > 30) { pool = { t: Date.now(), urls }; idb.set('banner:' + lang, pool).catch(() => {}); }
-    } catch (e) {}
+async function bannerFetch(gk, lang) {
+  if (gk === 'pk') {
+    const got = await Promise.all(BANNER_RAR.map(r => getJSON(`https://api.tcgdex.net/v2/${lang}/cards?rarity=${encodeURIComponent(r)}`).catch(() => [])));
+    return [...new Set(got.flat().filter(c => c.image).map(c => c.image + '/high.webp'))];
   }
-  const urls = (pool && pool.urls) || (lang === 'ja' ? CHASE.pkja : CHASE.pk);
-  const a = urls.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
-  return bannerCards[lang] = a.slice(0, 70);
+  if (gk === 'lc') {   // Enchanted and Iconic only, in large size
+    const got = await Promise.all(['rarity:enchanted', 'rarity:iconic'].map(q => getJSON('https://api.lorcast.com/v0/cards/search?q=' + encodeURIComponent(q)).catch(() => ({ results: [] }))));
+    return got.flatMap(j => j.results || []).map(c => { const d = c.image_uris && c.image_uris.digital || {}; return d.large || d.normal; }).filter(Boolean);
+  }
+  // One Piece: parallel / manga-style alternate arts of Leaders, SRs and Secret Rares
+  const all = await getJSON('https://optcgapi.com/api/allSetCards/');
+  return (all || []).filter(c => /_p\d/i.test(c.card_image_id || '') && /^(SR|SEC|L)$/.test(c.rarity || '') && c.card_image).map(c => c.card_image);
 }
-async function startBanner(lang) {
+async function bannerList(gk, lang) {
+  const key = gk + ':' + (gk === 'pk' ? lang : 'en');
+  if (bannerCards[key]) return bannerCards[key];
+  let pool = await idb.get('banner:' + key).catch(() => null);
+  if (!pool || !pool.t || Date.now() - pool.t > 7 * 864e5) {
+    try { const urls = await bannerFetch(gk, lang); if (urls.length > 20) { pool = { t: Date.now(), urls }; idb.set('banner:' + key, pool).catch(() => {}); } } catch (e) {}
+  }
+  const urls = (pool && pool.urls) || (gk === 'pk' ? (lang === 'ja' ? CHASE.pkja : CHASE.pk) : CHASE[gk]);
+  const a = urls.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return bannerCards[key] = a.slice(0, 70);
+}
+async function startBanner(gk, lang) {
   const el = $('barc'); if (!el) return;
-  const list = await bannerList(lang); if (!document.body.contains(el)) return;
+  const list = await bannerList(gk, lang); if (!document.body.contains(el)) return;
   runArc(el, list, { key: 'banner', step: 3.4, speed: 0.12, R: w => Math.max(1100, w * 1.6), span: 34, zone: el.closest('.ghead'), onCenter: u => {
     // ambient backdrop: a soft, blurred glow taken from the card in the middle, cross-faded as the fan turns
     const amb = $('bamb'); if (!amb) return; const [a, b] = amb.children; const on = a.classList.contains('on') ? a : b, off = on === a ? b : a;
