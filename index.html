@@ -560,6 +560,41 @@ body.bmode{overflow:hidden}
 .ghead.banner{min-height:clamp(170px,19vw,210px)}
 
 .c.gone{transition:opacity .25s ease,transform .25s ease;opacity:0;transform:scale(.9)}
+/* ================= the binder itself: leather cover, rings, clear pocket sheets ================= */
+.book2{position:relative;gap:44px;padding:20px;border-radius:20px;isolation:isolate;
+  background:
+    radial-gradient(120% 80% at 30% 0%,rgba(255,255,255,.07),transparent 60%),
+    repeating-radial-gradient(circle at 20% 30%,rgba(255,255,255,.018) 0 1px,transparent 1px 3px),
+    repeating-radial-gradient(circle at 70% 60%,rgba(0,0,0,.18) 0 1px,transparent 1px 4px),
+    linear-gradient(160deg,#2a2440,#17142a 55%,#100e1d);
+  box-shadow:0 30px 60px -28px #000,0 0 0 1px rgba(255,255,255,.06),inset 0 2px 0 rgba(255,255,255,.08),inset 0 -3px 8px rgba(0,0,0,.5)}
+/* stitching around the cover */
+.book2::before{content:"";position:absolute;inset:8px;border-radius:14px;border:1.5px dashed rgba(255,255,255,.16);pointer-events:none;z-index:-1}
+/* spine and rings */
+.book2.two::after,.book2:not(.two)::after{content:"";position:absolute;top:20px;bottom:20px;width:28px;z-index:3;pointer-events:none;
+  background:
+    radial-gradient(ellipse 13px 9px at 50% 18%,#d9dde6 0 45%,#7d8494 55%,transparent 62%),
+    radial-gradient(ellipse 13px 9px at 50% 50%,#d9dde6 0 45%,#7d8494 55%,transparent 62%),
+    radial-gradient(ellipse 13px 9px at 50% 82%,#d9dde6 0 45%,#7d8494 55%,transparent 62%),
+    linear-gradient(90deg,transparent,rgba(0,0,0,.55) 30%,rgba(0,0,0,.55) 70%,transparent)}
+.book2.two::after{left:calc(50% - 14px)}
+.book2:not(.two){padding-left:46px}.book2:not(.two)::after{left:14px}
+/* each page: a black backing sheet with clear plastic pockets */
+.bpage2{background:linear-gradient(180deg,#0d0e13,#08090c)!important;border:0!important;border-radius:6px!important;padding:14px;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.05),0 4px 14px -6px #000!important}
+.book2.two .bpage2:first-child{box-shadow:inset -14px 0 18px -14px rgba(0,0,0,.9),inset 0 0 0 1px rgba(255,255,255,.05),0 4px 14px -6px #000!important}
+.book2.two .bpage2:last-child{box-shadow:inset 14px 0 18px -14px rgba(0,0,0,.9),inset 0 0 0 1px rgba(255,255,255,.05),0 4px 14px -6px #000!important}
+.bslot{background:rgba(255,255,255,.035)!important;border-radius:4px!important;box-shadow:inset 0 0 0 1px rgba(255,255,255,.09)!important}
+.bslot .im{border-radius:3px!important;padding:3px!important;background:none!important}
+.bslot .im img{border-radius:3px}
+/* the plastic: a soft sheen and the pocket's open top edge */
+.bslot::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:4px;
+  background:linear-gradient(125deg,rgba(255,255,255,.14) 0%,rgba(255,255,255,.03) 28%,transparent 45%,transparent 70%,rgba(255,255,255,.05) 100%);
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.18),inset 0 -1px 0 rgba(0,0,0,.4)}
+.empty2::after{content:none}
+.bslot .more,.bslot .q{z-index:2}
+.bside{background:rgba(255,255,255,.06)!important}
+
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){.binder{transition:none}}
 </style></head><body>
@@ -591,5 +626,5 @@ body.bmode{overflow:hidden}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=34"></script>
-<script src="app.js?v=83"></script>
+<script src="app.js?v=84"></script>
 </body></html>
