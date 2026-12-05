@@ -507,6 +507,39 @@ html body{padding-left:var(--sw)!important}
 .rchip[aria-pressed=true]{background:#fff;color:#0d1426;border-color:#fff}.rchip[aria-pressed=true] b{color:#0d1426}
 @media(max-width:700px){.ptools .vsw{margin:0;width:100%;justify-content:center}}
 
+/* ================= binder (pkmn-style pockets, fits the screen) ================= */
+.bopts{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px;margin:6px 0 12px}
+.ptabs{display:flex;gap:18px}
+.ptabs button{border:0;background:none!important;min-height:36px;padding:0 2px;border-radius:0;color:var(--mut);font-size:14px;font-weight:600;border-bottom:2px solid transparent!important;box-shadow:none!important}
+.ptabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--acc)!important}
+.tgl{display:flex;align-items:center;gap:10px;margin:0;font-size:14px;font-weight:600;cursor:pointer}
+.tgl input{position:absolute;opacity:0;width:1px;height:1px}
+.tgl span{width:40px;height:22px;border-radius:11px;background:var(--line);position:relative;transition:background .2s}
+.tgl span::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .2s}
+.tgl input:checked+span{background:var(--acc)}.tgl input:checked+span::after{transform:translateX(18px)}
+.tgl input:focus-visible+span{outline:3px solid var(--acc);outline-offset:2px}
+.bwrap{display:flex;align-items:center;justify-content:center;gap:10px}
+.bside{flex:none;width:40px;height:64px;min-height:0;padding:0;font-size:30px;line-height:1;border-radius:12px;background:var(--glass)!important;border:1px solid var(--gline)!important}
+.bside:disabled{opacity:.25}
+.book2{display:flex;gap:18px;justify-content:center}
+.bpage2{display:grid;grid-template-columns:repeat(var(--cols),var(--cw,120px));grid-auto-rows:calc(var(--cw,120px) * 88 / 63);gap:8px;padding:14px;border-radius:14px;
+  background:rgba(10,12,18,.55);border:1px solid var(--gline);box-shadow:inset 0 1px 0 var(--ghi),0 20px 40px -24px #000}
+.book2.two .bpage2:first-child{border-radius:14px 4px 4px 14px}.book2.two .bpage2:last-child{border-radius:4px 14px 14px 4px}
+.bslot{position:relative;border-radius:6px;background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06);padding:0!important;overflow:hidden}
+.bslot .im{width:100%;height:100%;aspect-ratio:auto;border-radius:6px}
+.bslot img{opacity:.28!important;filter:grayscale(1)}
+.bslot.own img{opacity:1!important;filter:none}
+.slotlbl{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font:800 calc(var(--cw,120px) * .19)/1 Barlow,sans-serif;text-shadow:0 2px 8px #000c;pointer-events:none}
+.slotlbl small{font-size:calc(var(--cw,120px) * .1);font-weight:700;opacity:.85;margin-bottom:2px}
+.bslot .more{top:4px;right:4px;width:24px;height:24px;font-size:13px;opacity:0;transition:opacity .15s}
+.bslot:hover .more,.bslot:focus-within .more{opacity:1}
+@media(hover:none){.bslot .more{opacity:.85}}
+.bslot .q{top:4px;left:4px;bottom:auto;height:20px;font-size:11px}
+.bslot.hit{box-shadow:0 0 0 3px var(--acc)}
+.empty2{background:rgba(255,255,255,.02)}
+.bpos2{text-align:center;color:var(--mut);font-size:13px;margin:8px 0 0}
+@media(max-width:600px){.bside{width:30px;height:52px;font-size:24px}.bwrap{gap:4px}}
+
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){.binder{transition:none}}
 </style></head><body>
@@ -538,5 +571,5 @@ html body{padding-left:var(--sw)!important}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=34"></script>
-<script src="app.js?v=75"></script>
+<script src="app.js?v=76"></script>
 </body></html>

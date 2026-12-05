@@ -476,45 +476,56 @@ async function renderGame() {
 
 /* ---------- binder view: the set laid out page by page ---------- */
 const VIEW = () => S.settings.view || 'list';
-const PER = 12, COLS = 3;   // 3 × 4 binder pages: 3 across, 4 down
-const bookPage = {};          // set key -> first page shown
-const spreadSize = () => window.matchMedia('(min-width: 900px)').matches ? 2 : 1;
+// pocket layouts like a real binder page: [across, down]
+const POCKETS = { 4: [2, 2], 9: [3, 3], 12: [3, 4], 16: [4, 4] };
+const pockets = () => POCKETS[S.settings.pockets] ? +S.settings.pockets : 12;
+const PERP = () => pockets(), COLSP = () => POCKETS[pockets()][0], ROWSP = () => POCKETS[pockets()][1];
 function binderView(set, cards) {
+  const PER = PERP(), COLS = COLSP();
   const gaps = S.settings.gaps !== false, q = ui.q.toLowerCase(), k = sk(set);
   const slots = gaps ? cards : cards.filter(c => qty(set, c));
   const pages = [];
   for (let i = 0; i < slots.length; i += PER) pages.push(slots.slice(i, i + PER));
-  const owned = cards.filter(c => qty(set, c)).length, per = spreadSize();
-  // searching jumps to the page holding the first match
+  const per = spreadSize();
   if (q) { const hit = slots.findIndex(c => (c.n + ' ' + c.name).toLowerCase().includes(q)); if (hit >= 0) bookPage[k] = Math.floor(hit / PER / per) * per; }
   let start = Math.min(bookPage[k] || 0, Math.max(0, pages.length - 1));
   start = Math.floor(start / per) * per; bookPage[k] = start;
-  const ctrl = `<div class="bctrl"><label class="bopt">Layout <select id="gaps"><option value="1"${gaps ? ' selected' : ''}>Save a pocket for every card</option><option value="0"${gaps ? '' : ' selected'}>Only cards I own, no gaps</option></select></label></div>
-    <p class="hint">${gaps
-      ? `3 × 4 pages. Every card has a fixed pocket in set-number order, so the whole set fills ${pages.length} page${pages.length === 1 ? '' : 's'}.`
-      : `3 × 4 pages. Your ${owned} card${owned === 1 ? '' : 's'} packed in set-number order across ${pages.length} page${pages.length === 1 ? '' : 's'}.`} Tap a card's picture to add or remove it, or its name to see it large.</p>`;
-  if (!pages.length) return ctrl + '<div class="empty">No cards in your binder yet. Switch to “Save a pocket for every card” to see where each card will go.</div>';
-  const shown = pages.slice(start, start + per);
-  const last = start + shown.length;
-  const nav = `<div class="bnav"><button data-flip="-1"${start === 0 ? ' disabled' : ''} aria-label="Previous page">Previous</button>
-      <span class="bpos">${shown.length > 1 ? `Pages ${start + 1} and ${last}` : `Page ${start + 1}`} of ${pages.length}</span>
-      <button data-flip="1"${last >= pages.length ? ' disabled' : ''} aria-label="Next page">Next</button></div>`;
-  const page = (pg, i) => {
-    const pad = Array.from({ length: PER - pg.length }, () => '<div class="c blank" aria-hidden="true"></div>').join('');
-    return `<section class="bpage" style="--cols:${COLS}"><h4>Page ${i + 1}<span>${esc(pg[0].n)} to ${esc(pg[pg.length - 1].n)}</span></h4>
-      <div class="bgrid">${pg.map(c => cardTile(set, c).replace('class="c', `class="c slot${q && (c.n + ' ' + c.name).toLowerCase().includes(q) ? ' hit' : ''}`)).join('')}${pad}</div></section>`;
-  };
-  return ctrl + nav + `<div class="book${per > 1 ? ' two' : ''}${bookFlip ? ' flip' + (bookFlip > 0 ? 'n' : 'p') : ''}" id="book">${shown.map((pg, j) => page(pg, start + j)).join('')}</div>` + nav;
+  const ctrl = `<div class="bopts"><div class="ptabs" role="tablist">${Object.keys(POCKETS).sort((a, b) => [9, 12, 4, 16].indexOf(+a) - [9, 12, 4, 16].indexOf(+b)).map(p => `<button role="tab" data-pockets="${p}" aria-selected="${+p === PER}">${p}-Pocket</button>`).join('')}</div>
+    <label class="tgl"><input type="checkbox" id="gapsT"${gaps ? ' checked' : ''}><span></span>Keep a pocket for missing cards</label></div>`;
+  if (!pages.length) return ctrl + '<div class="empty">No cards in your binder yet. Turn on “Keep a pocket for missing cards” to see where each card will go.</div>';
+  const shown = pages.slice(start, start + per), last = start + shown.length;
+  const slot = c => { const qn = qty(set, c), hit = q && (c.n + ' ' + c.name).toLowerCase().includes(q);
+    return `<div class="c bslot${qn ? ' own' : ''}${hit ? ' hit' : ''}" data-card="${esc(c.id)}" data-sk="${esc(sk(set))}">
+      <button class="im" data-toggle aria-label="${qn ? 'Owned' : 'Not owned'}: ${esc(c.name)}">${safeUrl(c.img) ? `<img src="${esc(c.img)}" alt="" loading="lazy" data-fb="${esc(imgFallback(set, c))}" data-nm="${esc(c.name)}" onerror="window.cardImgErr(this)">` : `<span class="noimg">${esc(c.name)}</span>`}
+      ${qn ? '' : `<span class="slotlbl"><small>Slot</small>#${esc(c.n)}</span>`}</button>${qn > 1 ? `<span class="q">×${qn}</span>` : ''}
+      <button class="more" data-info aria-label="Details for ${esc(c.name)}">⋯</button></div>`; };
+  const page = pg => `<section class="bpage2">${pg.map(slot).join('')}${Array.from({ length: PER - pg.length }, () => '<div class="bslot empty2" aria-hidden="true"></div>').join('')}</section>`;
+  return ctrl + `<div class="bwrap"><button class="bside" data-flip="-1"${start === 0 ? ' disabled' : ''} aria-label="Previous page">‹</button>
+    <div class="book2${per > 1 ? ' two' : ''}${bookFlip ? ' flip' + (bookFlip > 0 ? 'n' : 'p') : ''}" id="book" style="--cols:${COLS};--rows:${ROWSP()}">${shown.map(page).join('')}</div>
+    <button class="bside" data-flip="1"${last >= pages.length ? ' disabled' : ''} aria-label="Next page">›</button></div>
+    <p class="bpos2">${shown.length > 1 ? `Pages ${start + 1}–${last}` : `Page ${start + 1}`} of ${pages.length}</p>`;
 }
+// size the pockets so the whole spread fits on screen without scrolling
+function fitBook() {
+  const b = $('book'); if (!b) return;
+  const top = b.getBoundingClientRect().top + scrollY, availH = innerHeight - 64, rows = ROWSP(), cols = COLSP(), per = b.classList.contains('two') ? 2 : 1;
+  const gap = 8, pad = 14;
+  const hCard = (availH - pad * 2 - gap * (rows - 1)) / rows;
+  const wAvail = (b.parentNode.clientWidth - 100 - (per - 1) * 18) / per;
+  const wCard = (wAvail - pad * 2 - gap * (cols - 1)) / cols;
+  b.style.setProperty('--cw', Math.max(48, Math.min(wCard, hCard * 63 / 88)) + 'px');
+  if (b.dataset.scrolled !== '1') { b.dataset.scrolled = '1'; const y = b.getBoundingClientRect().top + scrollY - 20; if (Math.abs(scrollY - y) > 40 && ui._fitScroll) scrollTo({ top: y }); }
+}
+addEventListener('resize', fitBook);
 let bookFlip = 0;
 function flipBook(dir) {
   const set = S.tracked.find(s => sk(s) === ui.set); if (!set) return;
   const k = sk(set), per = spreadSize(), gaps = S.settings.gaps !== false;
-  const n = (gaps ? visible(set) : visible(set).filter(c => qty(set, c))).length, total = Math.ceil(n / PER);
+  const n = (gaps ? visible(set) : visible(set).filter(c => qty(set, c))).length, total = Math.ceil(n / PERP());
   const next = (bookPage[k] || 0) + dir * per;
   if (next < 0 || next >= total) return;
   bookPage[k] = next; bookFlip = dir; ui.q = '';
-  renderSet().then(() => { bookFlip = 0; const b = $('book'); if (b) b.scrollIntoView({ block: 'nearest' }); });
+  renderSet().then(() => { bookFlip = 0; });
 }
 // arrow keys and swipes turn the pages
 addEventListener('keydown', e => {
@@ -598,7 +609,7 @@ async function renderSet() {
     ${V !== 'binder' && rchips ? `<div class="rchips">${rchips}</div>` : ''}
     ${set.game === 'lc' ? `<label class="fopt"><input type="checkbox" id="lcfoil"${foilsOn() ? ' checked' : ''}> Track cold foils as separate cards</label>` : ''}
     ${V === 'binder' ? binderView(set, cards) : !list.length ? '<div class="empty">No cards match.</div>' : V === 'table' ? table() : `<div class="grid big">${list.map(c => cardTile(set, c)).join('')}</div>`}</div>`;
-  window.scrollTo(0, scrollY);
+  window.scrollTo(0, scrollY); fitBook();
 }
 
 function updateSetStats(set) {
@@ -899,6 +910,7 @@ $('view').addEventListener('click', async e => {
   const fl = t.closest('[data-flip]'); if (fl) { flipBook(+fl.dataset.flip); return; }
   if (t.id === 'pmore') { const d = $('pdrop'); d.hidden = !d.hidden; t.setAttribute('aria-expanded', !d.hidden); return; }
   const rc = t.closest('.rchip'); if (rc) { ui.rarity = ui.rarity === rc.dataset.r ? '' : rc.dataset.r; renderSet(); return; }
+  const pk2 = t.closest('[data-pockets]'); if (pk2) { S.settings.pockets = +pk2.dataset.pockets; save(); renderSet(); return; }
   const so = t.closest('[data-sort]'); if (so) { ui.sort = so.dataset.sort; renderSet(); return; }
   const fi = t.closest('[data-filt]'); if (fi) { ui.filter = fi.dataset.filt; renderSet(); return; }
   const vw = t.closest('[data-view]'); if (vw) { S.settings.view = vw.dataset.view; save(); renderSet(); return; }
@@ -949,6 +961,7 @@ $('view').addEventListener('input', e => {
 $('view').addEventListener('submit', e => { if (e.target.id === 'emailForm') { e.preventDefault(); cloud.act('signIn'); } });
 $('view').addEventListener('change', e => {
   if (e.target.id === 'lcfoil') { S.settings.lcFoil = e.target.checked; save(); renderSet(); return; }
+  if (e.target.id === 'gapsT') { S.settings.gaps = e.target.checked; save(); renderSet(); return; }
   if (e.target.id === 'gaps') { S.settings.gaps = e.target.value === '1'; save(); renderSet(); return; }
   const m = { flt: 'filter', rar: 'rarity', sort: 'sort' }[e.target.id]; if (m) { ui[m] = e.target.value; renderSet(); } });
 
