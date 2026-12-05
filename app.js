@@ -385,30 +385,39 @@ function otherIcon(gk, s) {
 }
 // Original night-scene banner (no characters): moonlit sky, hills, tower, mist and floating ghost-lights
 function sceneSVG() {
+  // original haunted-forest night: big blood moon, pink-violet sky, twisted trees, mist and a few generic ghost wisps
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const stars = Array.from({ length: 70 }, () => `<circle cx="${(rnd() * 1200).toFixed(0)}" cy="${(rnd() * 150).toFixed(0)}" r="${(rnd() * 1.4 + .3).toFixed(2)}" opacity="${(rnd() * .6 + .3).toFixed(2)}"/>`).join('');
-  const pines = (x0, y, n, h, fill) => Array.from({ length: n }, (_, i) => { const x = x0 + i * (14 + rnd() * 10), hh = h * (0.7 + rnd() * 0.5);
-    return `<path d="M${x} ${y} l${hh * .22} -${hh} l${hh * .22} ${hh}z" fill="${fill}"/>`; }).join('');
-  const wisps = [[180, 120, 0], [330, 160, 1.6], [520, 110, 3.1], [700, 150, 0.8], [860, 105, 2.3], [1040, 140, 4]].map(([x, y, d], i) =>
-    `<g class="wisp" style="animation-delay:-${d}s"><circle cx="${x}" cy="${y}" r="${14 + (i % 3) * 4}" fill="url(#glow)"/><circle cx="${x}" cy="${y}" r="${3 + (i % 2)}" fill="#e9dcff"/></g>`).join('');
+  const tree = (x, y, ang, len, w, depth, out) => {
+    if (depth === 0 || len < 4) return;
+    const x2 = x + Math.cos(ang) * len, y2 = y + Math.sin(ang) * len;
+    const cx = (x + x2) / 2 + (rnd() - .5) * len * .5, cy = (y + y2) / 2 + (rnd() - .5) * len * .5;
+    out.push(`<path d="M${x.toFixed(1)} ${y.toFixed(1)}Q${cx.toFixed(1)} ${cy.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}" stroke-width="${w.toFixed(2)}"/>`);
+    const n = depth > 5 ? 2 : 2 + (rnd() < .5 ? 1 : 0);
+    for (let k = 0; k < n; k++) tree(x2, y2, ang + (rnd() - .5) * 1.3 + (k - (n - 1) / 2) * .5, len * (.62 + rnd() * .2), w * .64, depth - 1, out);
+  };
+  const forest = (x, y, ang, len, w, d, col, op) => { const o = []; tree(x, y, ang, len, w, d, o); return `<g stroke="${col}" fill="none" stroke-linecap="round" opacity="${op}">${o.join('')}</g>`; };
+  const ghost = (x, y, s, c, d) => `<g class="wisp" style="animation-delay:${d}s" transform="translate(${x} ${y}) scale(${s})"><path d="M0 -26 C16 -26 22 -10 22 6 L22 26 L15 20 L8 27 L0 20 L-8 27 L-15 20 L-22 26 L-22 6 C-22 -10 -16 -26 0 -26Z" fill="${c}" opacity=".88"/><ellipse cx="-8" cy="-4" rx="4" ry="6" fill="#ffe27a"/><ellipse cx="8" cy="-4" rx="4" ry="6" fill="#ffe27a"/><ellipse cx="-7" cy="-3" rx="1.6" ry="3" fill="#1a0f2e"/><ellipse cx="9" cy="-3" rx="1.6" ry="3" fill="#1a0f2e"/></g>`;
+  const stars = Array.from({ length: 40 }, () => `<circle cx="${(rnd() * 1200).toFixed(0)}" cy="${(rnd() * 120).toFixed(0)}" r="${(rnd() * 1.2 + .3).toFixed(1)}" fill="#fff" opacity="${(rnd() * .5 + .2).toFixed(2)}"/>`).join('');
+  const craters = Array.from({ length: 14 }, () => `<circle cx="${(700 + (rnd() - .5) * 220).toFixed(0)}" cy="${(120 + (rnd() - .5) * 220).toFixed(0)}" r="${(rnd() * 18 + 5).toFixed(0)}" fill="#c9733f" opacity="${(rnd() * .25 + .1).toFixed(2)}"/>`).join('');
   return `<svg class="scene" viewBox="0 0 1200 260" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <defs>
-      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#090b24"/><stop offset=".55" stop-color="#2a1d58"/><stop offset="1" stop-color="#6b3f86"/></linearGradient>
-      <radialGradient id="moonglow"><stop offset="0" stop-color="#fff6d8" stop-opacity=".55"/><stop offset="1" stop-color="#fff6d8" stop-opacity="0"/></radialGradient>
-      <radialGradient id="glow"><stop offset="0" stop-color="#c9a8ff" stop-opacity=".95"/><stop offset=".45" stop-color="#9a6cff" stop-opacity=".45"/><stop offset="1" stop-color="#7b4dff" stop-opacity="0"/></radialGradient>
-      <filter id="blur"><feGaussianBlur stdDeviation="8"/></filter>
-    </defs>
-    <rect width="1200" height="260" fill="url(#sky)"/>
-    <g fill="#fff">${stars}</g>
-    <circle cx="960" cy="70" r="90" fill="url(#moonglow)"/><circle cx="960" cy="70" r="34" fill="#fff3cf"/><circle cx="948" cy="62" r="6" fill="#ecdcaa" opacity=".6"/><circle cx="972" cy="82" r="4" fill="#ecdcaa" opacity=".5"/>
-    <path d="M0 190 Q150 140 320 175 T640 165 T960 180 T1200 160 V260 H0z" fill="#3a2766"/>
-    <g fill="#2a1c4d"><path d="M760 172 h26 v-58 l-13 -18 l-13 18z"/><rect x="767" y="128" width="12" height="14" fill="#ffd98a" opacity=".85"/><path d="M752 172 h42 v6 h-42z"/></g>
-    <path d="M0 215 Q200 180 420 205 T860 200 T1200 190 V260 H0z" fill="#231843"/>
-    ${pines(30, 214, 9, 46, '#1a1233')}${pines(980, 204, 10, 52, '#1a1233')}
-    <g class="mist" filter="url(#blur)" fill="#d9c9ff" opacity=".18"><ellipse cx="300" cy="212" rx="260" ry="16"/><ellipse cx="850" cy="205" rx="300" ry="18"/></g>
-    ${wisps}
-    <path d="M0 238 Q300 222 600 236 T1200 230 V260 H0z" fill="#140d28"/>
-  </svg>`;
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1b2448"/><stop offset=".35" stop-color="#5b2f6e"/><stop offset=".55" stop-color="#c75b86"/><stop offset=".75" stop-color="#6a3c78"/><stop offset="1" stop-color="#1d3d5a"/></linearGradient>
+    <radialGradient id="glow" cx="700" cy="125" r="330" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffc58a" stop-opacity=".95"/><stop offset=".35" stop-color="#f08a7e" stop-opacity=".55"/><stop offset="1" stop-color="#c75b86" stop-opacity="0"/></radialGradient>
+    <radialGradient id="moon" cx=".42" cy=".38" r=".7"><stop offset="0" stop-color="#ffe2b8"/><stop offset=".6" stop-color="#f6ad7a"/><stop offset="1" stop-color="#e07c5a"/></radialGradient>
+    <clipPath id="mc"><circle cx="700" cy="125" r="150"/></clipPath>
+    <filter id="blur"><feGaussianBlur stdDeviation="10"/></filter>
+    <filter id="soft"><feGaussianBlur stdDeviation="1.2"/></filter>
+  </defs>
+  <rect width="1200" height="260" fill="url(#sky)"/>${stars}
+  <rect width="1200" height="260" fill="url(#glow)"/>
+  <circle cx="700" cy="125" r="150" fill="url(#moon)" opacity=".92"/><g clip-path="url(#mc)">${craters}</g>
+  <g filter="url(#blur)" opacity=".55"><ellipse cx="300" cy="230" rx="320" ry="40" fill="#8a6aa8"/><ellipse cx="900" cy="235" rx="360" ry="45" fill="#7aa0b8"/></g>
+  <g filter="url(#soft)">${forest(560, 270, -1.75, 70, 9, 7, '#3a2350', .55)}${forest(880, 270, -1.35, 70, 9, 7, '#2c3554', .55)}</g>
+  ${forest(250, 275, -1.45, 95, 22, 8, '#120c22', 1)}${forest(150, 275, -1.15, 80, 16, 7, '#0d0a1a', 1)}
+  ${forest(1050, 275, -1.8, 100, 22, 8, '#0b1626', 1)}${forest(1160, 275, -2.0, 70, 14, 7, '#0a1220', 1)}
+  <g filter="url(#blur)" opacity=".5"><ellipse cx="600" cy="262" rx="700" ry="30" fill="#b48ab8"/></g>
+  ${ghost(420, 70, .9, '#8f7ab8', 0)}${ghost(965, 95, 1.15, '#7a5aa8', 2)}${ghost(770, 210, .55, '#9a86c4', 4)}
+</svg>`;
 }
 const FLAG = {
   en: '<svg class="fl" viewBox="0 0 60 30" aria-hidden="true"><clipPath id="fc"><path d="M0 0h60v30H0z"/></clipPath><g clip-path="url(#fc)"><path d="M0 0h60v30H0z" fill="#012169"/><path d="M0 0l60 30M60 0 0 30" stroke="#fff" stroke-width="6"/><path d="M0 0l60 30M60 0 0 30" stroke="#C8102E" stroke-width="3"/><path d="M30 0v30M0 15h60" stroke="#fff" stroke-width="10"/><path d="M30 0v30M0 15h60" stroke="#C8102E" stroke-width="6"/></g></svg>',
