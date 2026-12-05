@@ -476,6 +476,8 @@ async function renderGame() {
 
 /* ---------- binder view: the set laid out page by page ---------- */
 const VIEW = () => S.settings.view || 'list';
+const bookPage = {};
+const spreadSize = () => window.matchMedia('(min-width: 900px)').matches ? 2 : 1;
 // pocket layouts like a real binder page: [across, down]
 const POCKETS = { 4: [2, 2], 9: [3, 3], 12: [3, 4], 16: [4, 4] };
 const pockets = () => POCKETS[S.settings.pockets] ? +S.settings.pockets : 12;
@@ -508,7 +510,7 @@ function binderView(set, cards) {
 // size the pockets so the whole spread fits on screen without scrolling
 function fitBook() {
   const b = $('book'); if (!b) return;
-  const top = b.getBoundingClientRect().top + scrollY, availH = innerHeight - 64, rows = ROWSP(), cols = COLSP(), per = b.classList.contains('two') ? 2 : 1;
+  const top = b.getBoundingClientRect().top + scrollY, availH = innerHeight - 70, rows = ROWSP(), cols = COLSP(), per = b.classList.contains('two') ? 2 : 1;
   const gap = 8, pad = 14;
   const hCard = (availH - pad * 2 - gap * (rows - 1)) / rows;
   const wAvail = (b.parentNode.clientWidth - 100 - (per - 1) * 18) / per;
