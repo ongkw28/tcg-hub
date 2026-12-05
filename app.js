@@ -396,9 +396,9 @@ function sceneSVG() {
     for (let k = 0; k < n; k++) tree(x2, y2, ang + (rnd() - .5) * 1.3 + (k - (n - 1) / 2) * .5, len * (.62 + rnd() * .2), w * .64, depth - 1, out);
   };
   const forest = (x, y, ang, len, w, d, col, op) => { const o = []; tree(x, y, ang, len, w, d, o); return `<g stroke="${col}" fill="none" stroke-linecap="round" opacity="${op}">${o.join('')}</g>`; };
-  const ghost = (x, y, s, c, d) => `<g class="wisp" style="animation-delay:${d}s" transform="translate(${x} ${y}) scale(${s})"><path d="M0 -26 C16 -26 22 -10 22 6 L22 26 L15 20 L8 27 L0 20 L-8 27 L-15 20 L-22 26 L-22 6 C-22 -10 -16 -26 0 -26Z" fill="${c}" opacity=".88"/><ellipse cx="-8" cy="-4" rx="4" ry="6" fill="#ffe27a"/><ellipse cx="8" cy="-4" rx="4" ry="6" fill="#ffe27a"/><ellipse cx="-7" cy="-3" rx="1.6" ry="3" fill="#1a0f2e"/><ellipse cx="9" cy="-3" rx="1.6" ry="3" fill="#1a0f2e"/></g>`;
+  const ghost = (x, y, s, c, d) => `<g transform="translate(${x} ${y}) scale(${s})"><g class="wisp" style="animation-delay:${d}s"><path d="M0 -26 C16 -26 22 -10 22 6 L22 26 L15 20 L8 27 L0 20 L-8 27 L-15 20 L-22 26 L-22 6 C-22 -10 -16 -26 0 -26Z" fill="${c}" opacity=".88"/><ellipse cx="-8" cy="-4" rx="4" ry="6" fill="#ffe27a"/><ellipse cx="8" cy="-4" rx="4" ry="6" fill="#ffe27a"/><ellipse cx="-7" cy="-3" rx="1.6" ry="3" fill="#1a0f2e"/><ellipse cx="9" cy="-3" rx="1.6" ry="3" fill="#1a0f2e"/></g></g>`;
   const stars = Array.from({ length: 40 }, () => `<circle cx="${(rnd() * 1200).toFixed(0)}" cy="${(rnd() * 120).toFixed(0)}" r="${(rnd() * 1.2 + .3).toFixed(1)}" fill="#fff" opacity="${(rnd() * .5 + .2).toFixed(2)}"/>`).join('');
-  const craters = Array.from({ length: 14 }, () => `<circle cx="${(700 + (rnd() - .5) * 220).toFixed(0)}" cy="${(120 + (rnd() - .5) * 220).toFixed(0)}" r="${(rnd() * 18 + 5).toFixed(0)}" fill="#c9733f" opacity="${(rnd() * .25 + .1).toFixed(2)}"/>`).join('');
+  const craters = Array.from({ length: 14 }, () => `<circle cx="${(700 + (rnd() - .5) * 220).toFixed(0)}" cy="${(120 + (rnd() - .5) * 220).toFixed(0)}" r="${(rnd() * 18 + 5).toFixed(0)}" fill="#b8653a" opacity="${(rnd() * .08 + .04).toFixed(2)}" filter="url(#soft)"/>`).join('');
   return `<svg class="scene" viewBox="0 0 1200 260" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
   <defs>
     <linearGradient id="sky" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1b2448"/><stop offset=".35" stop-color="#5b2f6e"/><stop offset=".55" stop-color="#c75b86"/><stop offset=".75" stop-color="#6a3c78"/><stop offset="1" stop-color="#1d3d5a"/></linearGradient>
@@ -413,8 +413,8 @@ function sceneSVG() {
   <circle cx="700" cy="125" r="150" fill="url(#moon)" opacity=".92"/><g clip-path="url(#mc)">${craters}</g>
   <g filter="url(#blur)" opacity=".55"><ellipse cx="300" cy="230" rx="320" ry="40" fill="#8a6aa8"/><ellipse cx="900" cy="235" rx="360" ry="45" fill="#7aa0b8"/></g>
   <g filter="url(#soft)">${forest(560, 270, -1.75, 70, 9, 7, '#3a2350', .55)}${forest(880, 270, -1.35, 70, 9, 7, '#2c3554', .55)}</g>
-  ${forest(250, 275, -1.45, 95, 22, 8, '#120c22', 1)}${forest(150, 275, -1.15, 80, 16, 7, '#0d0a1a', 1)}
-  ${forest(1050, 275, -1.8, 100, 22, 8, '#0b1626', 1)}${forest(1160, 275, -2.0, 70, 14, 7, '#0a1220', 1)}
+  ${forest(250, 275, -1.45, 110, 30, 9, '#120c22', 1)}${forest(150, 275, -1.15, 80, 16, 7, '#0d0a1a', 1)}
+  ${forest(1050, 275, -1.8, 115, 30, 9, '#0b1626', 1)}${forest(1160, 275, -2.0, 70, 14, 7, '#0a1220', 1)}
   <g filter="url(#blur)" opacity=".5"><ellipse cx="600" cy="262" rx="700" ry="30" fill="#b48ab8"/></g>
   ${ghost(420, 70, .9, '#8f7ab8', 0)}${ghost(965, 95, 1.15, '#7a5aa8', 2)}${ghost(770, 210, .55, '#9a86c4', 4)}
 </svg>`;
