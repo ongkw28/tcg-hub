@@ -552,6 +552,13 @@ body.bmode .bopts{margin:4px 0 8px}
 body.bmode .bpos2{margin:6px 0 0}
 body.bmode{overflow:hidden}
 
+/* series tiles: compact so the whole series index fits on one screen */
+.stiles{grid-template-columns:repeat(auto-fill,minmax(min(100%,168px),1fr));gap:12px;margin-top:14px}
+.stile{min-height:112px;padding:14px 10px;gap:3px}
+.stlogo{height:42px;margin-bottom:4px}.stlogo img{max-height:42px;max-width:150px}.stlogo .slogo{width:140px;height:42px}
+.stname{font-size:15px}.stmeta{font-size:12px}
+.ghead.banner{min-height:clamp(170px,19vw,210px)}
+
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){.binder{transition:none}}
 </style></head><body>
@@ -583,5 +590,5 @@ body.bmode{overflow:hidden}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=34"></script>
-<script src="app.js?v=80"></script>
+<script src="app.js?v=81"></script>
 </body></html>
