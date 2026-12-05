@@ -529,10 +529,18 @@ addEventListener('touchend', e => {
 }, { passive: true });
 
 /* ---------- set page: full card list to tick off ---------- */
+// when a card picture fails: try a second source, then show the card's name instead of a broken image
+function imgFallback(set, c) {
+  const n = parseInt(c.n, 10); if (set.game !== 'pk' || isNaN(n)) return '';
+  if (set.lang === 'ja') { const u = `https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/${set.id}/${set.id}_${n}_R_JP_LG.png`; return u === c.img ? '' : u; }
+  const alt = String(set.id).replace(/^([a-z]+)0(\d)/i, '$1$2').replace('.5', 'pt5'); return `https://images.pokemontcg.io/${alt}/${n}.png`;
+}
+window.cardImgErr = im => { const fb = im.dataset.fb; if (fb && im.src !== fb) { im.dataset.fb = ''; im.src = fb; return; }
+  const sp = document.createElement('span'); sp.className = 'noimg'; sp.textContent = im.dataset.nm || 'No picture yet'; im.replaceWith(sp); };
 function cardTile(set, c, showSet) {
   const q = qty(set, c), w = S.want[ck(set, c)];
   return `<div class="c${q ? ' own' : ''}" style="--g:${GAMES[set.game].color}" data-card="${esc(c.id)}" data-sk="${esc(sk(set))}">
-    <button class="im" data-toggle aria-label="${q ? 'Owned' : 'Not owned'}: ${esc(c.name)}"><span class="pnum">${esc(c.n)}</span>${safeUrl(c.img) ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : `<span class="noimg">${esc(c.name)}</span>`}</button>
+    <button class="im" data-toggle aria-label="${q ? 'Owned' : 'Not owned'}: ${esc(c.name)}"><span class="pnum">${esc(c.n)}</span>${safeUrl(c.img) ? `<img src="${esc(c.img)}" alt="" loading="lazy" data-fb="${esc(imgFallback(set, c))}" data-nm="${esc(c.name)}" onerror="window.cardImgErr(this)">` : `<span class="noimg">${esc(c.name)}</span>`}</button>
     <span class="tick" aria-hidden="true">✓</span>${q > 1 ? `<span class="q">×${q}</span>` : ''}${w ? '<span class="w" title="On wishlist">★</span>' : ''}
     <button class="more" data-info aria-label="Details for ${esc(c.name)}">⋯</button>
     <button class="meta" data-info aria-label="Details for ${esc(c.name)}"><span class="nm">${esc(c.name)}</span>${c.v === 'foil' || c.v === 'foilonly' ? '<span class="foil">Cold foil</span>' : ''}<span class="sub"><span>${esc(c.n)}</span><span>${c.price ? money(c.price) : ''}</span></span>
