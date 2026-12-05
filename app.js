@@ -140,7 +140,7 @@ const GAMES = {
         const group = lang === 'ja' ? (({ SV: 'Scarlet & Violet', S: 'Sword & Shield', SM: 'Sun & Moon', M: 'Mega Evolution', XY: 'XY', XYb: 'XY BREAK', BW: 'Black & White' })[d.id] || d.name) : d.name;
         (d.sets || []).filter(s => !(lang === 'ja' && /^CS/i.test(s.id))).forEach((s, j) => out.push({ id: s.id, name: s.name, en: lang === 'ja' ? jpEnglish(s) : '', code: s.id.toUpperCase(),
           total: s.cardCount && (s.cardCount.official || s.cardCount.total), all: s.cardCount && s.cardCount.total,
-          icon: s.symbol ? s.symbol + '.png' : '', logo: s.logo ? s.logo + '.png' : '', group, order: i * 1000 + j,
+          icon: s.symbol ? s.symbol + '.png' : '', logo: s.logo ? s.logo + '.png' : '', group, glogo: d.logo ? d.logo + '.png' : '', order: i * 1000 + j,
           thumbs: lang === 'ja' && s.cardCount ? [...new Set([s.cardCount.total, s.cardCount.official + 1, s.cardCount.official, 1].filter(n => n > 0))]
             .map(n => `https://assets.tcgdex.net/ja/${d.id}/${s.id}/${String(n).padStart(3, '0')}/low.webp`)
               .concat(s.cardCount.total ? [`https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/${s.id}/${s.id}_${s.cardCount.total}_R_JP_LG.png`, `https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/${s.id}/${s.id}_1_R_JP_LG.png`] : []) : null }));
@@ -443,19 +443,32 @@ async function renderGame() {
   const tr = {}; S.tracked.forEach(s => tr[sk(s)] = s);
   const kindF = ui.kind || 'main';
   const list = sets.filter(s => (q || kindF === 'all' || (kindF === 'mine' ? m[sk({ game: gk, id: s.id, lang })] : setKind(gk, s) === kindF)) && (!q || (s.name + ' ' + (s.en || '') + ' ' + s.code).toLowerCase().includes(q)));
-  let html = '', grp = null;
-  for (const s of list) {
-    if (s.group !== grp) { if (grp !== null) html += '</div>'; grp = s.group; html += `<h3 class="ghdr">${esc(grp || 'Sets')}</h3><div class="slist">`; }
+  // pkmn-style: a grid of series tiles, then the sets of one series as rows
+  const groups = []; list.forEach(s => { let gr = groups.find(x => x.name === (s.group || 'Sets')); if (!gr) groups.push(gr = { name: s.group || 'Sets', sets: [] }); gr.sets.push(s); });
+  if (ui.series && !groups.some(x => x.name === ui.series)) ui.series = null;
+  const tilesMode = !q && !ui.series && groups.length > 1;
+  const row = s => {
     const k = sk({ game: gk, id: s.id, lang }), o = m[k] || 0, t = (tr[k] && tr[k].count) || s.total || 0, p = t ? Math.min(100, Math.round(o / t * 100)) : 0;
-    html += `<button class="srow" style="--g:${g.color}" data-set="${esc(s.id)}">${setIcon(gk, s)}
-      <span class="sinfo"><span class="sname">${esc(s.en || s.name)}</span>${s.en ? `<span class="sen" lang="ja">${esc(s.name)}</span>` : ''}
-      <span class="smeta">${esc(s.code || '')}${t ? `, ${t} cards` : ''}</span></span>
-      <span class="sprog">${o ? `<b>${o}</b>${t ? ' of ' + t : ''}<span class="mbar"><i style="width:${p}%"></i></span>` : ''}</span></button>`;
+    const art = s.thumbs && s.thumbs[0] ? `<i class="sbg" style="background-image:url('${esc(s.thumbs[0])}')"></i>` : '';
+    return `<button class="srow2" data-set="${esc(s.id)}"><span class="sart g-${gk}">${art}${setIcon(gk, s)}</span>
+      <span class="sbody"><span class="sname">${esc(s.en || s.name)}</span>${s.en ? `<span class="sen" lang="ja">${esc(s.name)}</span>` : ''}
+        <span class="smeta">${t ? t + ' cards' : ''}${s.release ? (t ? ', ' : '') + esc(String(s.release).slice(0, 10)) : ''}</span>
+        ${o ? `<span class="sprog2"><span class="mbar"><i style="width:${p}%"></i></span><b>${o}/${t || '?'}</b></span>` : ''}</span>
+      <span class="scode">${esc(s.code || s.id)}</span></button>`;
+  };
+  let html;
+  if (tilesMode) {
+    html = `<div class="stiles">${groups.map(gr => { const top = gr.sets[0], owned = gr.sets.filter(s => m[sk({ game: gk, id: s.id, lang })]).length;
+      return `<button class="stile" data-series="${esc(gr.name)}"><span class="stlogo">${top.glogo ? `<img src="${esc(top.glogo)}" alt="" loading="lazy" onerror="this.outerHTML=''">` : setIcon(gk, top)}</span>
+        <span class="stname">${esc(gr.name)}</span><span class="stmeta">${gr.sets.length} set${gr.sets.length === 1 ? '' : 's'}${owned ? `, ${owned} started` : ''}</span></button>`; }).join('')}</div>`;
+  } else {
+    const shown = ui.series ? groups.filter(x => x.name === ui.series) : groups;
+    html = (ui.series ? `<button class="backlink" data-series="">← All series</button><h3 class="serhead">${esc(ui.series)}</h3>` : '')
+      + shown.map(gr => (ui.series ? '' : `<h3 class="ghdr">${esc(gr.name)}</h3>`) + `<div class="srows">${gr.sets.map(row).join('')}</div>`).join('');
   }
-  if (grp !== null) html += '</div>';
   const kinds = [['main', 'Main sets'], ['other', 'Starter decks, promos & more'], ['mine', 'My sets'], ['all', 'Everything']];
   const chips = `<div class="kinds" role="tablist" aria-label="Which sets">${kinds.map(([k, n]) => `<button role="tab" data-kind="${k}" aria-selected="${kindF === k}">${n}</button>`).join('')}</div>`;
-  $('view').innerHTML = head + chips + (lang === 'ja' && LANGNOTE[gk] ? `<p class="hint">${LANGNOTE[gk]}</p>` : '') + (lang === 'ja' && gk === 'pk' ? '<p class="hint">Japanese prices are Cardmarket (€) converted to approx. USD.</p>' : '')
+  $('view').innerHTML = head + chips + (lang === 'ja' && LANGNOTE[gk] ? `<p class="hint">${LANGNOTE[gk]}</p>` : '')
     + (list.length ? html : '<div class="empty">No sets match.</div>');
   if (art) startBanner(lang);
 }
@@ -544,36 +557,44 @@ async function renderSet() {
     if (ui.rarity && c.r !== ui.rarity) return false;
     return !q || (c.n + ' ' + c.name + ' ' + c.r).toLowerCase().includes(q);
   });
+  const rOrder = []; cards.forEach(c => { if (c.r && !rOrder.includes(c.r)) rOrder.push(c.r); });
   if (ui.sort === 'price') list = list.slice().sort((a, b) => (b.price || 0) - (a.price || 0));
   if (ui.sort === 'name') list = list.slice().sort((a, b) => a.name.localeCompare(b.name));
-  const byR = rarities.map(r => { const a = cards.filter(c => c.r === r); return `<span data-r="${esc(r)}">${esc(r)} <b>${a.filter(c => qty(set, c)).length}/${a.length}</b></span>`; }).join('');
+  if (ui.sort === 'rarity') list = list.slice().sort((a, b) => rOrder.indexOf(b.r) - rOrder.indexOf(a.r));
   const scrollY = window.scrollY;
+  const top = cards.reduce((m, c) => (c.price || 0) > ((m && m.price) || 0) ? c : m, null);
+  const full = cards.reduce((a, c) => a + (c.price || 0), 0);
+  const V = VIEW() === 'list' ? 'grid' : VIEW();
+  const pill = (k, n, cur, attr) => `<button class="pill" ${attr}="${k}" aria-pressed="${cur === k}">${n}</button>`;
+  const stat = (k, v, cls) => `<div><span>${k}</span><b${cls ? ` class="${cls}"` : ''}>${v}</b></div>`;
+  const table = () => `<div class="ctable"><div class="ctr cth"><span></span><span>#</span><span>Name</span><span>Rarity</span><span>Price</span><span>Owned</span></div>${list.map(c => { const qn = qty(set, c);
+    return `<div class="ctr c${qn ? ' own' : ''}" data-card="${esc(c.id)}" data-sk="${esc(sk(set))}"><button class="im" data-toggle aria-label="${qn ? 'Owned' : 'Not owned'}: ${esc(c.name)}">${safeUrl(c.img) ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : ''}</button>
+      <span class="tn">${esc(c.n)}</span><button class="meta tname" data-info>${esc(c.name)}${c.v === 'foil' || c.v === 'foilonly' ? ' <span class="foil">Cold foil</span>' : ''}</button><span class="tr">${esc(c.r || '')}</span><span class="tp">${c.price ? money(c.price) : ''}</span>
+      <button class="tq" data-toggle aria-label="Toggle owned">${qn ? '✓' + (qn > 1 ? ' ×' + qn : '') : '+'}</button></div>`; }).join('')}</div>`;
   $('view').innerHTML = `<div style="--g:${g.color}">
-    <div class="row" style="justify-content:space-between">${back}<span class="row"><button id="offline">Save offline</button><button id="refresh">Refresh prices</button></span></div>
-    <div class="shead">${setIcon(set.game, set)}<div><h2>${esc(set.en || set.name)}</h2>${set.en ? `<p class="sen" lang="ja" style="margin:2px 0 0">${esc(set.name)}</p>` : ''}
-      <p class="hint" style="margin:4px 0 0">${LBL[set.lang || 'en']} ${g.name}, ${esc(set.code || '')}</p></div></div>
-    <div class="sstats"><div><b>${x.o}/${x.t}</b><span>collected</span></div><div><b>${x.p}%</b><span>complete</span></div><div><b>${money(x.v)}</b><span>your cards are worth</span></div><div><b>${money(x.mv)}</b><span>to finish the set</span></div></div>
-    <div class="bar" style="height:10px"><i style="width:${x.p}%"></i></div>
+    <div class="row" style="justify-content:space-between">${back}<span class="row"><button class="ghost" id="offline">Save offline</button><button class="ghost" id="refresh">Refresh prices</button></span></div>
+    <div class="phead">${setIcon(set.game, set)}
+      <div class="pprog"><div class="pline"><span><b>${x.o}</b>/${x.t} collected</span><b class="pct">${x.p}%</b></div><div class="bar"><i style="width:${x.p}%"></i></div></div></div>
+    <div class="pstats">${stat('Set name', esc(set.en || set.name))}${stat('Series', esc(set.group || g.name))}${stat('Cards', x.t)}${top && top.price ? stat('Most valuable card', esc(top.name)) : ''}${stat('Full set value', money(full), 'gp')}${stat('Your cards are worth', money(x.v), 'gp')}</div>
+    ${set.en ? `<p class="sen" lang="ja" style="margin:-4px 0 10px">${esc(set.name)}</p>` : ''}
     ${byR ? `<div class="rars">${byR}</div>` : ''}${enriching[sk(set)] ? '<p class="hint" id="enrich">Loading rarities & prices…</p>' : ''}
-    <div class="row" style="margin-top:12px">
-      <input id="q" type="search" placeholder="Search name or number" value="${esc(ui.q)}" aria-label="Search">
-      ${VIEW() === 'binder' ? '' : `<select id="flt" aria-label="Filter">${[['all', 'All cards'], ['missing', 'Missing'], ['owned', 'Collected'], ['want', 'Wishlist']].map(([k, n]) => `<option value="${k}"${ui.filter === k ? ' selected' : ''}>${n}</option>`).join('')}</select>
-      <select id="rar" aria-label="Rarity"><option value="">All rarities</option>${rarities.map(r => `<option${ui.rarity === r ? ' selected' : ''}>${esc(r)}</option>`).join('')}</select>
-      <select id="sort" aria-label="Sort">${[['num', 'Set number'], ['price', 'Price'], ['name', 'Name']].map(([k, n]) => `<option value="${k}"${ui.sort === k ? ' selected' : ''}>${n}</option>`).join('')}</select>`}
-    </div>
+    <div class="ptools"><input id="q" type="search" placeholder="Name or number…" value="${esc(ui.q)}" aria-label="Search">
+      ${V === 'binder' ? '' : `<div class="pills">${[['num', 'Number'], ['name', 'Name'], ['rarity', 'Rarity'], ['price', 'Price']].map(([k, n]) => pill(k, n, ui.sort, 'data-sort')).join('')}</div>`}</div>
+    ${V === 'binder' ? '' : `<div class="pills fl">${[['all', 'All cards'], ['missing', 'Missing'], ['owned', 'Collected'], ['want', 'Wishlist']].map(([k, n]) => pill(k, n, ui.filter, 'data-filt')).join('')}
+      ${rarities.length ? `<select id="rar" aria-label="Rarity"><option value="">All rarities</option>${rarities.map(r => `<option${ui.rarity === r ? ' selected' : ''}>${esc(r)}</option>`).join('')}</select>` : ''}</div>`}
     ${set.game === 'lc' ? `<label class="fopt"><input type="checkbox" id="lcfoil"${foilsOn() ? ' checked' : ''}> Track cold foils as separate cards</label>` : ''}
-    <div class="vtabs" role="tablist"><button role="tab" data-view="list" aria-selected="${VIEW() === 'list'}">Card list</button><button role="tab" data-view="binder" aria-selected="${VIEW() === 'binder'}">Binder pages</button></div>
-    ${VIEW() === 'binder' ? binderView(set, cards) : `<p class="hint">Tap a card's picture to add it to your collection, tap again to remove it. Tap the name under a card to see it large with its details.</p>
-    ${list.length ? `<div class="grid">${list.map(c => cardTile(set, c)).join('')}</div>` : '<div class="empty">No cards match.</div>'}`}</div>`;
+    <div class="vsw" role="tablist">${[['grid', 'Grid'], ['table', 'Table'], ['binder', 'Binder']].map(([k, n]) => `<button role="tab" data-view="${k}" aria-selected="${V === k}">${n}</button>`).join('')}</div>
+    ${V === 'binder' ? binderView(set, cards) : !list.length ? '<div class="empty">No cards match.</div>' : V === 'table' ? table() : `<div class="grid big">${list.map(c => cardTile(set, c)).join('')}</div>`}</div>`;
   window.scrollTo(0, scrollY);
 }
 
 function updateSetStats(set) {
-  const x = statFor(set), el = document.querySelector('.sstats'); if (!el) return;
-  const b = el.querySelectorAll('b'); b[0].textContent = x.o + '/' + x.t; b[1].textContent = x.p + '%'; b[2].textContent = money(x.v); b[3].textContent = money(x.mv);
-  const bar = document.querySelector('.sstats + .bar i'); if (bar) bar.style.width = x.p + '%';
+  const x = statFor(set), el = document.querySelector('.phead'); if (!el) return;
+  el.querySelector('.pline span').innerHTML = `<b>${x.o}</b>/${x.t} collected`; el.querySelector('.pct').textContent = x.p + '%'; el.querySelector('.bar i').style.width = x.p + '%';
+  const ps = document.querySelectorAll('.pstats b'); if (ps.length) ps[ps.length - 1].textContent = money(x.v);
   const cards = visible(set);
   document.querySelectorAll('.rars span').forEach(sp => { const r = sp.dataset.r; const a = cards.filter(c => c.r === r); sp.querySelector('b').textContent = a.filter(c => qty(set, c)).length + '/' + a.length; });
+  document.querySelectorAll('.ctr.c').forEach(r => { const c = cards.find(z => String(z.id) === r.dataset.card); if (!c) return; const qn = qty(set, c); r.querySelector('.tq').textContent = qn ? '✓' + (qn > 1 ? ' ×' + qn : '') : '+'; });
 }
 
 /* ---------- missing / wishlist across everything ---------- */
@@ -598,7 +619,7 @@ async function renderList(kind) {
 
 function renderSettings() {
   $('title').textContent = 'More';
-  const dark = S.settings.theme === 'dark';
+  const dark = S.settings.theme !== 'light';
   const langRows = Object.entries(GAMES).map(([gk, g]) => { const l = gameLang(gk);
     return `<div class="lrow2"><b>${g.name}</b><div class="lang${l === 'ja' ? ' ja' : ''}" role="radiogroup" aria-label="${g.name} card language">${['en', 'ja'].map(x => `<button role="radio" data-setlang="${gk}:${x}" aria-selected="${l === x}" aria-checked="${l === x}">${FLAG[x]}${LBL[x]}</button>`).join('')}</div></div>`; }).join('');
   $('view').innerHTML = `<h2>What you collect</h2><p class="hint">Choose English or Japanese for each game. Its sets and cards follow your choice.</p><div class="lrows">${langRows}</div><div style="height:24px"></div><h2>Appearance</h2><div class="seg2" role="radiogroup" aria-label="Appearance">
@@ -825,7 +846,7 @@ async function startBanner(lang) {
 
 /* ---------- light / dark mode ---------- */
 function applyTheme() {
-  const dark = S.settings.theme === 'dark';
+  const dark = S.settings.theme !== 'light';
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = dark ? '#14171d' : '#eef0f3';
 }
@@ -856,12 +877,15 @@ $('collapse').addEventListener('click', () => { S.settings.sideCollapsed = !side
 document.body.classList.toggle('collapsed', sideCollapsed());
 $('view').addEventListener('click', async e => {
   const t = e.target;
-  const gm = t.closest('[data-game]'); if (gm) { ui.game = gm.dataset.game; ui.page = 'game'; ui.setQ = ''; render(); scrollTo(0, 0); return; }
+  const gm = t.closest('[data-game]'); if (gm) { ui.game = gm.dataset.game; ui.page = 'game'; ui.setQ = ''; ui.series = null; render(); scrollTo(0, 0); return; }
+  const se = t.closest('[data-series]'); if (se) { ui.series = se.dataset.series || null; renderGame(); scrollTo(0, 0); return; }
   const kd = t.closest('[data-kind]'); if (kd) { ui.kind = kd.dataset.kind; renderGame(); return; }
   const sl = t.closest('[data-setlang]'); if (sl) { const [gk, l] = sl.dataset.setlang.split(':'); S.settings.langs = Object.assign({}, S.settings.langs, { [gk]: l }); save(); renderSettings(); toast(`${GAMES[gk].name}: ${LBL[l]} cards`); return; }
   const pg = t.closest('[data-p-go]'); if (pg) { ui.page = pg.dataset.pGo; render(); scrollTo(0, 0); return; }
   const th = t.closest('[data-theme-set]'); if (th) { S.settings.theme = th.dataset.themeSet; save(); applyTheme(); renderSettings(); return; }
   const fl = t.closest('[data-flip]'); if (fl) { flipBook(+fl.dataset.flip); return; }
+  const so = t.closest('[data-sort]'); if (so) { ui.sort = so.dataset.sort; renderSet(); return; }
+  const fi = t.closest('[data-filt]'); if (fi) { ui.filter = fi.dataset.filt; renderSet(); return; }
   const vw = t.closest('[data-view]'); if (vw) { S.settings.view = vw.dataset.view; save(); renderSet(); return; }
   const lg = t.closest('[data-lang]'); if (lg) { ui.lang = lg.dataset.lang; ui.setQ = ''; render(); return; }
   const go = t.closest('[data-go]'); if (go) { ui.page = go.dataset.go; render(); scrollTo(0, 0); return; }
