@@ -622,7 +622,7 @@ async function renderSet() {
   $('view').innerHTML = `<div style="--g:${g.color}">
     <div class="pbar"><button class="backlink" data-go="game">← ${esc(set.group || g.name)}</button>
       <div class="pmenu"><button class="iconbtn" id="pmore" aria-label="More options" aria-expanded="false">⋯</button>
-        <div class="pdrop" id="pdrop" hidden><button id="offline">Save pictures offline</button><button id="refresh">Refresh prices</button></div></div></div>
+        <div class="pdrop" id="pdrop" hidden><button id="offline">Save pictures offline</button><button id="refresh">Refresh prices</button><button id="markAll">Mark every card collected</button><button id="clearAll" class="danger">Unmark every card</button></div></div></div>
     <div class="phead">${setIcon(set.game, set)}
       <div class="ptitle"><h2>${esc(set.en || set.name)}</h2>${set.en ? `<span class="sen" lang="ja">${esc(set.name)}</span>` : ''}
         <div class="pprog"><div class="bar"><i style="width:${x.p}%"></i></div><span class="pline"><b>${x.o}</b>/${x.t} · <b class="pct">${x.p}%</b></span></div></div></div>
@@ -986,6 +986,13 @@ $('view').addEventListener('click', async e => {
     }
   }
   const set = S.tracked.find(s => sk(s) === ui.set);
+  if ((t.id === 'markAll' || t.id === 'clearAll') && set) {
+    // two taps: the first asks, the second does it
+    if (!t.dataset.armed) { t.dataset.armed = '1'; t.dataset.orig = t.textContent; t.textContent = 'Tap again to confirm'; setTimeout(() => { if (t.isConnected) { delete t.dataset.armed; t.textContent = t.dataset.orig; } }, 4000); return; }
+    const cs = visible(set); let n = 0;
+    cs.forEach(c => { const k = ck(set, c); if (t.id === 'markAll') { if (!S.own[k]) { S.own[k] = 1; n++; } } else if (S.own[k]) { delete S.own[k]; n++; } });
+    save(); toast(t.id === 'markAll' ? `Marked ${n} cards collected` : `Unmarked ${n} cards`); renderSet(); return;
+  }
   if (t.id === 'refresh' && set) { t.disabled = true; t.textContent = 'Refreshing…'; try { await loadCards(set, true); toast('Prices updated'); } catch (err) { toast('Refresh failed — offline?'); } renderSet(); }
   if (t.id === 'offline' && set) { t.disabled = true; t.textContent = 'Saving…'; await cacheImages([set]); t.textContent = 'Saved ✓'; }
   if (['gSign', 'signUp', 'reset', 'signOut'].includes(t.id)) { cloud.act(t.id); return; }
