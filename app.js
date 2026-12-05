@@ -573,29 +573,32 @@ async function renderSet() {
     return `<div class="ctr c${qn ? ' own' : ''}" data-card="${esc(c.id)}" data-sk="${esc(sk(set))}"><button class="im" data-toggle aria-label="${qn ? 'Owned' : 'Not owned'}: ${esc(c.name)}">${safeUrl(c.img) ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : ''}</button>
       <span class="tn">${esc(c.n)}</span><button class="meta tname" data-info>${esc(c.name)}${c.v === 'foil' || c.v === 'foilonly' ? ' <span class="foil">Cold foil</span>' : ''}</button><span class="tr">${esc(c.r || '')}</span><span class="tp">${c.price ? money(c.price) : ''}</span>
       <button class="tq" data-toggle aria-label="Toggle owned">${qn ? '✓' + (qn > 1 ? ' ×' + qn : '') : '+'}</button></div>`; }).join('')}</div>`;
+  const rchips = rarities.map(r => { const a = cards.filter(c => c.r === r); return `<button class="rchip" data-r="${esc(r)}" aria-pressed="${ui.rarity === r}">${esc(r)} <b>${a.filter(c => qty(set, c)).length}/${a.length}</b></button>`; }).join('');
   $('view').innerHTML = `<div style="--g:${g.color}">
-    <div class="row" style="justify-content:space-between">${back}<span class="row"><button class="ghost" id="offline">Save offline</button><button class="ghost" id="refresh">Refresh prices</button></span></div>
+    <div class="pbar"><button class="backlink" data-go="game">← ${esc(set.group || g.name)}</button>
+      <div class="pmenu"><button class="iconbtn" id="pmore" aria-label="More options" aria-expanded="false">⋯</button>
+        <div class="pdrop" id="pdrop" hidden><button id="offline">Save pictures offline</button><button id="refresh">Refresh prices</button></div></div></div>
     <div class="phead">${setIcon(set.game, set)}
-      <div class="pprog"><div class="pline"><span><b>${x.o}</b>/${x.t} collected</span><b class="pct">${x.p}%</b></div><div class="bar"><i style="width:${x.p}%"></i></div></div></div>
-    <div class="pstats">${stat('Set name', esc(set.en || set.name))}${stat('Series', esc(set.group || g.name))}${stat('Cards', x.t)}${top && top.price ? stat('Most valuable card', esc(top.name)) : ''}${stat('Full set value', money(full), 'gp')}${stat('Your cards are worth', money(x.v), 'gp')}</div>
-    ${set.en ? `<p class="sen" lang="ja" style="margin:-4px 0 10px">${esc(set.name)}</p>` : ''}
-    ${byR ? `<div class="rars">${byR}</div>` : ''}${enriching[sk(set)] ? '<p class="hint" id="enrich">Loading rarities & prices…</p>' : ''}
-    <div class="ptools"><input id="q" type="search" placeholder="Name or number…" value="${esc(ui.q)}" aria-label="Search">
-      ${V === 'binder' ? '' : `<div class="pills">${[['num', 'Number'], ['name', 'Name'], ['rarity', 'Rarity'], ['price', 'Price']].map(([k, n]) => pill(k, n, ui.sort, 'data-sort')).join('')}</div>`}</div>
-    ${V === 'binder' ? '' : `<div class="pills fl">${[['all', 'All cards'], ['missing', 'Missing'], ['owned', 'Collected'], ['want', 'Wishlist']].map(([k, n]) => pill(k, n, ui.filter, 'data-filt')).join('')}
-      ${rarities.length ? `<select id="rar" aria-label="Rarity"><option value="">All rarities</option>${rarities.map(r => `<option${ui.rarity === r ? ' selected' : ''}>${esc(r)}</option>`).join('')}</select>` : ''}</div>`}
+      <div class="ptitle"><h2>${esc(set.en || set.name)}</h2>${set.en ? `<span class="sen" lang="ja">${esc(set.name)}</span>` : ''}
+        <div class="pprog"><div class="bar"><i style="width:${x.p}%"></i></div><span class="pline"><b>${x.o}</b>/${x.t} · <b class="pct">${x.p}%</b></span></div></div></div>
+    <div class="pstats">${stat('Full set value', money(full), 'gp')}${stat('Your cards are worth', money(x.v), 'gp')}${top && top.price ? stat('Most valuable', esc(top.name) + ` <small class="gp">${money(top.price)}</small>`) : ''}</div>
+    ${enriching[sk(set)] ? '<p class="hint" id="enrich">Loading rarities & prices…</p>' : ''}
+    <div class="ptools"><input id="q" type="search" placeholder="Search name or number" value="${esc(ui.q)}" aria-label="Search">
+      ${V === 'binder' ? '' : `<select id="sort" aria-label="Sort">${[['num', 'Sort: Number'], ['name', 'Sort: Name'], ['rarity', 'Sort: Rarity'], ['price', 'Sort: Price']].map(([k, n]) => `<option value="${k}"${ui.sort === k ? ' selected' : ''}>${n}</option>`).join('')}</select>
+      <div class="seg3">${[['all', 'All'], ['missing', 'Missing'], ['owned', 'Owned'], ['want', 'Wishlist']].map(([k, n]) => pill(k, n, ui.filter, 'data-filt')).join('')}</div>`}
+      <div class="vsw" role="tablist">${[['grid', 'Grid'], ['table', 'Table'], ['binder', 'Binder']].map(([k, n]) => `<button role="tab" data-view="${k}" aria-selected="${V === k}">${n}</button>`).join('')}</div></div>
+    ${V !== 'binder' && rchips ? `<div class="rchips">${rchips}</div>` : ''}
     ${set.game === 'lc' ? `<label class="fopt"><input type="checkbox" id="lcfoil"${foilsOn() ? ' checked' : ''}> Track cold foils as separate cards</label>` : ''}
-    <div class="vsw" role="tablist">${[['grid', 'Grid'], ['table', 'Table'], ['binder', 'Binder']].map(([k, n]) => `<button role="tab" data-view="${k}" aria-selected="${V === k}">${n}</button>`).join('')}</div>
     ${V === 'binder' ? binderView(set, cards) : !list.length ? '<div class="empty">No cards match.</div>' : V === 'table' ? table() : `<div class="grid big">${list.map(c => cardTile(set, c)).join('')}</div>`}</div>`;
   window.scrollTo(0, scrollY);
 }
 
 function updateSetStats(set) {
   const x = statFor(set), el = document.querySelector('.phead'); if (!el) return;
-  el.querySelector('.pline span').innerHTML = `<b>${x.o}</b>/${x.t} collected`; el.querySelector('.pct').textContent = x.p + '%'; el.querySelector('.bar i').style.width = x.p + '%';
-  const ps = document.querySelectorAll('.pstats b'); if (ps.length) ps[ps.length - 1].textContent = money(x.v);
+  el.querySelector('.pline').innerHTML = `<b>${x.o}</b>/${x.t} · <b class="pct">${x.p}%</b>`; el.querySelector('.bar i').style.width = x.p + '%';
+  const ps = document.querySelectorAll('.pstats b'); if (ps[1]) ps[1].textContent = money(x.v);
   const cards = visible(set);
-  document.querySelectorAll('.rars span').forEach(sp => { const r = sp.dataset.r; const a = cards.filter(c => c.r === r); sp.querySelector('b').textContent = a.filter(c => qty(set, c)).length + '/' + a.length; });
+  document.querySelectorAll('.rchip').forEach(sp => { const r = sp.dataset.r; const a = cards.filter(c => c.r === r); sp.querySelector('b').textContent = a.filter(c => qty(set, c)).length + '/' + a.length; });
   document.querySelectorAll('.ctr.c').forEach(r => { const c = cards.find(z => String(z.id) === r.dataset.card); if (!c) return; const qn = qty(set, c); r.querySelector('.tq').textContent = qn ? '✓' + (qn > 1 ? ' ×' + qn : '') : '+'; });
 }
 
@@ -886,6 +889,8 @@ $('view').addEventListener('click', async e => {
   const pg = t.closest('[data-p-go]'); if (pg) { ui.page = pg.dataset.pGo; render(); scrollTo(0, 0); return; }
   const th = t.closest('[data-theme-set]'); if (th) { S.settings.theme = th.dataset.themeSet; save(); applyTheme(); renderSettings(); return; }
   const fl = t.closest('[data-flip]'); if (fl) { flipBook(+fl.dataset.flip); return; }
+  if (t.id === 'pmore') { const d = $('pdrop'); d.hidden = !d.hidden; t.setAttribute('aria-expanded', !d.hidden); return; }
+  const rc = t.closest('.rchip'); if (rc) { ui.rarity = ui.rarity === rc.dataset.r ? '' : rc.dataset.r; renderSet(); return; }
   const so = t.closest('[data-sort]'); if (so) { ui.sort = so.dataset.sort; renderSet(); return; }
   const fi = t.closest('[data-filt]'); if (fi) { ui.filter = fi.dataset.filt; renderSet(); return; }
   const vw = t.closest('[data-view]'); if (vw) { S.settings.view = vw.dataset.view; save(); renderSet(); return; }

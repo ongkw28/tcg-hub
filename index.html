@@ -474,6 +474,39 @@ html body{padding-left:var(--sw)!important}
 .side nav button[aria-current=true] span{color:#fff}
 @media(max-width:600px){:root,.collapsed{--sw:56px}.side{padding-left:5px;padding-right:5px}.side button svg{width:20px;height:20px}}
 
+/* ================= set page, decluttered ================= */
+.top{display:none}
+.wrap{padding-top:18px}
+.pbar{display:flex;justify-content:space-between;align-items:center}
+.pbar .backlink{margin:0}
+.pmenu{position:relative}
+.iconbtn{width:40px;min-height:40px;padding:0;border-radius:50%;font-size:20px;line-height:1;background:var(--glass)!important;border:1px solid var(--gline)!important;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+.pdrop{position:absolute;right:0;top:46px;z-index:40;display:flex;flex-direction:column;min-width:210px;padding:6px;border-radius:12px;background:rgba(28,31,40,.88);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border:1px solid var(--gline);box-shadow:0 18px 40px -16px #000c}
+:root:not([data-theme=dark]) .pdrop{background:rgba(255,255,255,.9)}
+.pdrop button{border:0;background:none;text-align:left;font-size:14px;min-height:40px;border-radius:8px}
+.pdrop button:hover{background:var(--glass2)}
+.phead{gap:20px;margin:10px 0 14px;align-items:center}
+.ptitle{flex:1 1 260px;display:flex;flex-direction:column;gap:2px}
+.ptitle h2{font-size:clamp(28px,4vw,40px)}
+.ptitle .sen{font-size:14px}
+.pprog{display:flex;align-items:center;gap:12px;margin-top:10px;max-width:520px}
+.pprog .bar{flex:1;height:8px;border-radius:4px;overflow:hidden;background:var(--line)}
+.pline{margin:0;font-size:14px;white-space:nowrap}.pline .pct{font:inherit;font-weight:700}
+.pstats{display:flex;flex-wrap:wrap;gap:10px 32px;padding:0 0 16px;border-bottom:1px solid var(--gline);grid-template-columns:none}
+.pstats b small{font-size:13px;font-weight:600;margin-left:4px}
+.ptools{flex-wrap:wrap;gap:8px;margin-top:16px}
+.ptools input{flex:1 1 220px}
+.ptools select{width:auto;flex:none;min-height:40px;font-size:14px;background:var(--glass)!important;border:1px solid var(--gline)!important}
+.seg3{display:inline-flex;gap:2px;padding:3px;border-radius:12px;background:var(--glass);border:1px solid var(--gline)}
+.seg3 .pill{min-height:34px;padding:0 12px;border:0!important;box-shadow:none!important;background:none!important;-webkit-backdrop-filter:none;backdrop-filter:none}
+.seg3 .pill[aria-pressed=true]{background:linear-gradient(180deg,#fff,#e1e8ff)!important;color:#0d1426!important;border-radius:9px}
+.ptools .vsw{margin:0 0 0 auto}
+.rchips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 4px}
+.rchip{min-height:30px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:600;color:var(--mut);background:var(--glass);border:1px solid var(--gline)}
+.rchip b{color:var(--ink);margin-left:2px}
+.rchip[aria-pressed=true]{background:#fff;color:#0d1426;border-color:#fff}.rchip[aria-pressed=true] b{color:#0d1426}
+@media(max-width:700px){.ptools .vsw{margin:0;width:100%;justify-content:center}}
+
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){.binder{transition:none}}
 </style></head><body>
@@ -505,5 +538,5 @@ html body{padding-left:var(--sw)!important}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=34"></script>
-<script src="app.js?v=72"></script>
+<script src="app.js?v=73"></script>
 </body></html>
