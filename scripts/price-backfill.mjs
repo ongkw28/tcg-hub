@@ -1,4 +1,5 @@
 // One-off: fill past days of TCGplayer prices into data/prices from tcgcsv.com's daily archive.
+// Covers every game in data/prices (Pokémon, Lorcana, One Piece).
 // Run after price-snapshot.mjs (it needs each card's product id, saved as "p" by the snapshot):
 //   node scripts/price-backfill.mjs 2026-11-01 2026-12-12
 // Needs a tar that reads .7z (macOS's built-in bsdtar does). Days already in a card's history are left alone.
@@ -13,13 +14,14 @@ if (!/^\d{4}-\d\d-\d\d$/.test(from || '') || !/^\d{4}-\d\d-\d\d$/.test(to || '')
 const days = []; for (let d = new Date(from + 'T00:00:00Z'); d <= new Date(to + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 1)) days.push(d.toISOString().slice(0, 10));
 const readJSON = async (p, f) => { try { return JSON.parse(await readFile(p, 'utf8')); } catch { return f; } };
 
-// our price files, and which TCGplayer group each one needs
-const { sets } = await readJSON('data/price-sets.json', { sets: [] });
+// every price file the daily snapshot wrote, and which TCGplayer category and group each one needs
+const { readdir } = await import('node:fs/promises');
 const docs = [];
-for (const [lang, id] of sets) {
-  const file = `data/prices/${lang}/${id}.json`, doc = await readJSON(file, null);
-  if (doc?.tcgGroup) docs.push({ file, doc, cat: lang === 'ja' ? 85 : 3 });
+for (const dir of ['en', 'ja', 'lc', 'op']) for (const f of await readdir(`data/prices/${dir}`).catch(() => [])) {
+  const file = `data/prices/${dir}/${f}`, doc = await readJSON(file, null);
+  if (doc?.tcgGroup) docs.push({ file, doc, cat: doc.cat || (dir === 'ja' ? 85 : 3) });
 }
+const cats = [...new Set(docs.map(d => d.cat))];
 
 // exchange rates for every day (ECB publishes on weekdays: weekends take the last rate before them)
 const fx = await readJSON('data/prices/fx.json', {});
@@ -38,7 +40,7 @@ for (const day of days) {
   if (!r.ok) { console.log(`${day}: no archive (${r.status})`); continue; }
   await writeFile(arc, Buffer.from(await r.arrayBuffer()));
   await mkdir(out, { recursive: true });
-  try { execFileSync('tar', ['-xf', arc, '-C', out, `${day}/3`, `${day}/85`], { stdio: 'pipe' }); }
+  try { execFileSync('tar', ['-xf', arc, '-C', out, ...cats.map(c => `${day}/${c}`)], { stdio: 'pipe' }); }
   catch (e) { console.log(`${day}: could not unpack (${String(e.stderr || e.message).trim().slice(0, 120)})`); }
   let n = 0;
   for (const { doc, cat } of docs) {

@@ -1,5 +1,5 @@
 {
- "note": "Pokémon sets whose AR-and-above cards get a daily price snapshot (scripts/price-snapshot.mjs). Add a set as [language, TCGdex set id].",
+ "note": "Extra Pokémon sets for the daily price snapshot (scripts/price-snapshot.mjs), as [language, TCGdex set id]. English Scarlet & Violet and Mega Evolution sets, every Lorcana main set and every One Piece booster are included automatically.",
  "sets": [
   [
    "ja",

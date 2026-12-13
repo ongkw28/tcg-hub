@@ -1,4 +1,4 @@
-# Once a day: save today's prices for AR-and-above Pokémon cards (free sources: TCGdex + Frankfurter FX).
+# Once a day: save today's prices for the high-end cards of Pokémon, Lorcana and One Piece (free sources: tcgcsv, TCGdex, Lorcast, optcgapi, Frankfurter FX).
 # The app reads data/prices/ to draw each card's price chart.
 name: Daily price snapshot
 on:

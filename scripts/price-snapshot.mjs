@@ -1,12 +1,18 @@
-// Daily price snapshot for AR-and-above Pokémon cards (free sources only).
-// Reads data/price-sets.json, writes data/prices/<lang>/<setId>.json and data/prices/fx.json.
+// Daily price snapshot for the high-end cards of every game (free sources only).
+//   Pokémon: AR and above. English: every Scarlet & Violet and Mega Evolution set, plus any set listed in data/price-sets.json.
+//            Japanese: the sets listed in data/price-sets.json.
+//   Lorcana: Epic, Enchanted and Iconic cards of every main set.
+//   One Piece: Secret Rares, Treasure Rares and every parallel (alternate art, manga, SP) of every booster set.
+// Writes data/prices/<en|ja|lc|op>/<setId>.json and data/prices/fx.json. The app reads them to draw each card's price chart.
 // Run: node scripts/price-snapshot.mjs   (GitHub Actions runs it once a day)
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
-import { groupFor, productIndex, todaysPrices, numKey } from './tcgcsv.mjs';
+import { CAT, groupFor, productIndex, todaysPrices, numKey } from './tcgcsv.mjs';
 
 // TCGdex rarity names that count as "AR and above" (same list as HIGH_RARITY in app.js)
 const HIGH = ['Illustration rare', 'Special illustration rare', 'Ultra Rare', 'Hyper rare', 'Mega Hyper Rare', 'Black White Rare',
   'Character Rare', 'Character Super Rare', 'Shiny Ultra Rare', 'Secret Rare', 'Futuristic Rare', 'Mega Attack Rare', 'RGB Rare'];
+const LC_HIGH = /^(epic|enchanted|iconic)$/i;                                   // keep in step with isHighEnd in app.js
+const opHigh = c => ['SEC', 'TR'].includes(c.rarity) || /_p\d/i.test(c.card_image_id || '');
 const API = 'https://api.tcgdex.net/v2';
 const today = new Date().toISOString().slice(0, 10);
 
@@ -18,6 +24,7 @@ async function getJSON(url, tries = 3) {
 }
 const readJSON = async (p, fallback) => { try { return JSON.parse(await readFile(p, 'utf8')); } catch { return fallback; } };
 const r2 = n => n ? Math.round(n * 100) / 100 : 0;
+async function pool(items, n, fn) { let i = 0; await Promise.all(Array.from({ length: n }, async () => { while (i < items.length) { const x = items[i++]; await fn(x); } })); }
 
 // TCGplayer market price (USD) from whichever printing the card has; Cardmarket trend (EUR)
 function pricesOf(d) {
@@ -27,64 +34,95 @@ function pricesOf(d) {
   return { t: r2(v.marketPrice || v.midPrice), m: r2(cm.trend || cm.avg || cm['trend-holo'] || cm['avg-holo']) };
 }
 
-async function pool(items, n, fn) { let i = 0; await Promise.all(Array.from({ length: n }, async () => { while (i < items.length) { const x = items[i++]; await fn(x); } })); }
-
-const { sets } = await readJSON('data/price-sets.json', { sets: [] });
-const langs = [...new Set(sets.map(s => s[0]))];
-
-// 1) every AR-and-above card id per language: one request per rarity
-const high = {};
-for (const lang of langs) {
-  high[lang] = new Map();
-  for (const r of HIGH) {
-    const d = await getJSON(`${API}/${lang}/rarities/${encodeURIComponent(r)}`).catch(() => null);
-    (d?.cards || []).forEach(c => high[lang].set(c.id, { r, name: c.name, n: c.localId }));
+// one set's price file: add today's point to each card
+async function saveSet(dir, id, cat, g, cards) {
+  const file = `data/prices/${dir}/${id}.json`;
+  const doc = await readJSON(file, { set: id, cards: {} });
+  doc.cat = cat; if (g) doc.tcgGroup = g.groupId;
+  let n = 0;
+  for (const c of cards) {
+    const e = doc.cards[c.id] || (doc.cards[c.id] = { h: [] });
+    Object.assign(e, { n: c.n, name: c.name, r: c.r }); if (c.p) e.p = c.p;
+    if (!c.t && !c.m) continue;
+    e.h = e.h.filter(x => x[0] !== today); e.h.push([today, c.t || 0, c.m || 0]); n++;
   }
+  doc.updated = today;
+  await mkdir(`data/prices/${dir}`, { recursive: true });
+  await writeFile(file, JSON.stringify(doc));
+  console.log(`${dir}/${id}: ${cards.length} cards, ${n} prices${g ? ' · ' + g.name : ' · no TCGplayer group'}`);
+  return { key: `${dir}/${id}`, n };
 }
+const tcgList = async (cat, code, name, byName) => {
+  try { const g = await groupFor(cat, code, name); if (!g) return { g: null, pid: new Map(), tp: new Map() };
+    const [pid, tp] = await Promise.all([productIndex(g, byName), todaysPrices(g)]); return { g, pid, tp }; }
+  catch (e) { console.log(`${code || name}: TCGplayer list unavailable (${e.message})`); return { g: null, pid: new Map(), tp: new Map() }; }
+};
 
-// 2) today's exchange rates (ECB via Frankfurter): 1 USD and 1 EUR in SGD
+// exchange rates (ECB via Frankfurter): 1 USD and 1 EUR in SGD
 const fxFile = 'data/prices/fx.json', fx = await readJSON(fxFile, {});
 const ex = await getJSON('https://api.frankfurter.dev/v1/latest?base=EUR&symbols=SGD,USD');
 fx[today] = { usd: +(ex.rates.SGD / ex.rates.USD).toFixed(4), eur: ex.rates.SGD };
 await mkdir('data/prices', { recursive: true });
 await writeFile(fxFile, JSON.stringify(fx));
-
-// 3) per set: fetch each high-end card's prices and add today's point
+const done = [];
 let total = 0;
-for (const [lang, id] of sets) {
+
+/* ---------- Pokémon ---------- */
+const listed = (await readJSON('data/price-sets.json', { sets: [] })).sets;
+const SKIP = /^(sve|svp|mee|mep|mfb)$/;   // energy, promo and starter sets
+const autoEn = [];
+for (const s of ['sv', 'me']) (await getJSON(`${API}/en/series/${s}`).catch(() => null))?.sets?.forEach(x => SKIP.test(x.id) || autoEn.push(['en', x.id]));
+const pkSets = [...new Map([...listed, ...autoEn].map(x => [x.join('/'), x])).values()];
+const high = {};
+for (const lang of new Set(pkSets.map(s => s[0]))) {
+  high[lang] = new Map();
+  for (const r of HIGH) (await getJSON(`${API}/${lang}/rarities/${encodeURIComponent(r)}`).catch(() => null))?.cards?.forEach(c => high[lang].set(c.id, { r, name: c.name, n: c.localId }));
+}
+for (const [lang, id] of pkSets) {
+  const st = await getJSON(`${API}/${lang}/sets/${encodeURIComponent(id)}`).catch(() => null);
   let ids = [...high[lang].keys()].filter(k => k.startsWith(id + '-'));
   if (!ids.length) {
     // no rarity labels for this set yet: every card numbered above the official count (e.g. 205/187) is a secret rare, AR or higher
-    const st = await getJSON(`${API}/${lang}/sets/${encodeURIComponent(id)}`).catch(() => null);
     const official = st?.cardCount?.official || 0;
     (st?.cards || []).filter(c => official && parseInt(c.localId, 10) > official)
       .forEach(c => high[lang].set(c.id, { r: 'Secret (numbered above the set)', name: c.name, n: c.localId }));
     ids = [...high[lang].keys()].filter(k => k.startsWith(id + '-'));
   }
   if (!ids.length) { console.log(`${lang}/${id}: no AR-and-above cards found`); continue; }
-  const file = `data/prices/${lang}/${id}.json`;
-  const doc = await readJSON(file, { set: id, lang, cards: {} });
   // TCGplayer market prices for the whole set in two requests (tcgcsv); also covers Japanese cards TCGdex has no TCGplayer price for
-  let pid = new Map(), tp = new Map();
-  try {
-    const enName = lang === 'en' ? (await getJSON(`${API}/en/sets/${encodeURIComponent(id)}`).catch(() => null))?.name : null;
-    const g = await groupFor(lang, id, enName);
-    if (g) { doc.tcgGroup = g.groupId; [pid, tp] = await Promise.all([productIndex(g), todaysPrices(g)]); }
-  } catch (e) { console.log(`${lang}/${id}: TCGplayer list unavailable (${e.message})`); }
+  const { g, pid, tp } = await tcgList(CAT[lang], id, lang === 'en' ? st?.name : null);
+  const cards = [];
   await pool(ids, 8, async cid => {
     const d = await getJSON(`${API}/${lang}/cards/${encodeURIComponent(cid)}`).catch(() => null); if (!d) return;
-    const meta = high[lang].get(cid), p = pricesOf(d);
-    const c = doc.cards[cid] || (doc.cards[cid] = { n: meta.n, name: meta.name, r: meta.r, h: [] });
-    c.r = meta.r; c.name = meta.name;
-    const prod = pid.get(numKey(meta.n));
-    if (prod) { c.p = prod; if (tp.get(prod)) p.t = tp.get(prod); }
-    if (!p.t && !p.m) return;
-    c.h = c.h.filter(x => x[0] !== today); c.h.push([today, p.t, p.m]); total++;
+    const meta = high[lang].get(cid), p = pricesOf(d), prod = pid.get(numKey(meta.n));
+    cards.push({ id: cid, n: meta.n, name: meta.name, r: meta.r, p: prod, t: (prod && tp.get(prod)) || p.t, m: p.m });
   });
-  doc.updated = today;
-  await mkdir(`data/prices/${lang}`, { recursive: true });
-  await writeFile(file, JSON.stringify(doc));
-  console.log(`${lang}/${id}: ${ids.length} cards`);
+  const r = await saveSet(lang, id, CAT[lang], g, cards); done.push(r.key); total += r.n;
 }
-await writeFile('data/prices/index.json', JSON.stringify({ updated: today, sets: sets.map(([l, i]) => l + '/' + i) }));
-console.log(`Done: ${total} prices saved for ${today}`);
+
+/* ---------- Lorcana: Lorcast lists each card's TCGplayer product id ---------- */
+const lcSets = ((await getJSON('https://api.lorcast.com/v0/sets').catch(() => null))?.results || []).filter(s => /^\d+$/.test(s.code));
+for (const s of lcSets) {
+  const list = (await getJSON(`https://api.lorcast.com/v0/sets/${s.id}/cards`).catch(() => null)) || [];
+  const hi = (list.results || list).filter(c => LC_HIGH.test(c.rarity || ''));
+  if (!hi.length) continue;
+  const { g, tp } = await tcgList(CAT.lc, s.code, s.name);
+  const cards = hi.map(c => ({ id: c.id, n: c.collector_number, name: c.name + (c.version ? ' – ' + c.version : ''), r: c.rarity.replace(/_/g, ' '),
+    p: c.tcgplayer_id || undefined, t: (c.tcgplayer_id && tp.get(c.tcgplayer_id)) || r2(+(c.prices?.usd_foil || c.prices?.usd || 0)) }));
+  const r = await saveSet('lc', s.id, CAT.lc, g, cards); done.push(r.key); total += r.n;
+}
+
+/* ---------- One Piece: optcgapi names match TCGplayer's product names ---------- */
+const opSets = (await getJSON('https://optcgapi.com/api/allSets/').catch(() => null)) || [];
+for (const s of opSets) {
+  const list = (await getJSON(`https://optcgapi.com/api/sets/${encodeURIComponent(s.set_id)}/`).catch(() => null)) || [];
+  const seen = new Set(), hi = list.filter(c => opHigh(c) && !seen.has(c.card_image_id) && seen.add(c.card_image_id));
+  if (!hi.length) continue;
+  const { g, pid, tp } = await tcgList(CAT.op, s.set_id, s.set_name, true);
+  const cards = hi.map(c => { const prod = pid.get((c.card_name || '').toLowerCase());
+    return { id: c.card_image_id, n: c.card_set_id, name: c.card_name, r: c.rarity, p: prod, t: (prod && tp.get(prod)) || r2(+(c.market_price || 0)) }; });
+  const r = await saveSet('op', s.set_id, CAT.op, g, cards); done.push(r.key); total += r.n;
+}
+
+await writeFile('data/prices/index.json', JSON.stringify({ updated: today, sets: done }));
+console.log(`Done: ${total} prices saved for ${today} across ${done.length} sets`);

@@ -718,6 +718,9 @@ const HIGH_RARITY = ['Illustration rare', 'Special illustration rare', 'Ultra Ra
   'Character Rare', 'Character Super Rare', 'Shiny Ultra Rare', 'Secret Rare', 'Futuristic Rare', 'Mega Attack Rare', 'RGB Rare',
   'AR', 'SAR', 'SR', 'UR', 'HR', 'MUR', 'BWR', 'CHR', 'CSR', 'SSR', 'IR', 'SIR'];
 function isHighEnd(set, c) {
+  if (set.kind === 'deck') return false;
+  if (set.game === 'lc') return /^(epic|enchanted|iconic)$/i.test(c.r || '');                       // Lorcana's alt-art tiers
+  if (set.game === 'op') return ['SEC', 'TR'].includes(c.r) || /_p\d/i.test(String(c.id));        // One Piece: secret, treasure and every parallel
   if (HIGH_RARITY.includes(c.r)) return true;
   const n = parseInt(c.n, 10), official = +set.total || 0;
   return set.lang === 'ja' && official > 0 && n > official;   // numbered above the set (e.g. 205/187): a secret rare
@@ -734,6 +737,7 @@ async function fxRates() {
 }
 // links that open the card on other price sites
 function priceLinks(set, c, live, snapP) {
+  if (set.game !== 'pk') return priceLinksLO(set, c, snapP);
   const ja = set.lang === 'ja', num = c.n + (set.total ? '/' + String(set.total).padStart(String(c.n).length, '0') : '');
   const en = set.en || set.name, q = encodeURIComponent;
   const ebayQ = ja ? `${num} ${set.id} japanese` : `${c.name} ${num}`;
@@ -749,13 +753,30 @@ function priceLinks(set, c, live, snapP) {
   if (ja) L.push(['SNKRDUNK', `https://snkrdunk.com/search?keywords=${q(`${c.name} ${num}`)}`], ['Yuyu-tei', `https://yuyu-tei.jp/sell/poc/s/search?search_word=${q(c.name)}`]);
   return L;
 }
+// Lorcana and One Piece: one card list covers both languages, so Japanese prints link to Japanese shops too
+function priceLinksLO(set, c, snapP) {
+  const lc = set.game === 'lc', ja = set.lang === 'ja', q = encodeURIComponent;
+  const base = String(c.name).replace(/ \(Parallel\)$/, ''), num = lc ? c.n : c.n;
+  const kind = (base.match(/\((Manga|SP|Alternate Art)\)/i) || [])[1] || (/_p/i.test(c.id) ? 'alt art' : '');
+  const ebayQ = lc ? `${base.replace(' – ', ' ')} ${num} ${set.name} lorcana${c.r ? ' ' + c.r : ''}` : `${num} ${base.replace(/ \(.*?\)/g, '')}${kind ? ' ' + kind.toLowerCase() : ''}${ja ? ' japanese' : ''}`;
+  const L = [
+    ['TCGplayer', snapP ? `https://www.tcgplayer.com/product/${snapP}` : `https://www.tcgplayer.com/search/${lc ? 'lorcana-tcg' : 'one-piece-card-game'}/product?q=${q(lc ? base : num)}`],
+    ['eBay sold', `https://www.ebay.com/sch/i.html?_nkw=${q(ebayQ)}&LH_Sold=1&LH_Complete=1`],
+    ['eBay PSA 10', `https://www.ebay.com/sch/i.html?_nkw=${q(ebayQ + ' PSA 10')}&LH_Sold=1&LH_Complete=1`],
+    ['PriceCharting', `https://www.pricecharting.com/search-products?q=${q(`${lc ? 'lorcana ' + base : 'one piece ' + num}`)}&type=prices`],
+    ['Cardmarket', `https://www.cardmarket.com/en/${lc ? 'Lorcana' : 'OnePiece'}/Products/Search?searchString=${q(lc ? base.split(' – ')[0] : num)}`],
+  ];
+  if (ja) L.push(['SNKRDUNK', `https://snkrdunk.com/search?keywords=${q(lc ? base : num)}`]);
+  if (ja && !lc) L.push(['Yuyu-tei', `https://yuyu-tei.jp/sell/opc/s/search?search_word=${q(num)}`]);
+  return L;
+}
 const RANGES = [['7D', 7], ['1M', 30], ['3M', 91], ['6M', 182], ['1Y', 365], ['All', 1e5]];
 async function loadPrices(set, c) {
   const box = $('pxp'); if (!box) return;
   box.hidden = false; box.innerHTML = '<p class="hint">Loading prices…</p>';
   const [live, file, fx] = await Promise.all([
-    set.cx ? null : getJSON(`https://api.tcgdex.net/v2/${set.lang || 'en'}/cards/${encodeURIComponent(c.id)}`, 2).then(d => d && d.pricing).catch(() => null),
-    getPriceFile(`data/prices/${set.lang || 'en'}/${set.id}.json`), fxRates()]);
+    set.cx || set.game !== 'pk' ? null : getJSON(`https://api.tcgdex.net/v2/${set.lang || 'en'}/cards/${encodeURIComponent(c.id)}`, 2).then(d => d && d.pricing).catch(() => null),
+    getPriceFile(set.game === 'pk' ? `data/prices/${set.lang || 'en'}/${set.id}.json` : `data/prices/${set.game}/${set.id}.json`), fxRates()]);
   if ($('pxp') !== box) return;   // sheet moved on to another card
   const tp = live && live.tcgplayer || {}, cm = live && live.cardmarket || {};
   const tv = tp.holofoil || tp.normal || tp['reverse-holofoil'] || Object.values(tp).find(x => x && typeof x === 'object') || {};
@@ -768,13 +789,21 @@ async function loadPrices(set, c) {
   const lastT = useT ? [...raw].reverse().find(x => x[1] > 0)[1] : 0;   // latest TCGplayer price in USD from the daily snapshot
   if (!tv.marketPrice && lastT) tv.marketPrice = lastT;                 // Japanese cards: TCGdex rarely has TCGplayer, the snapshot does
   const nowV = useT ? U(tv.marketPrice) : E(cm.trend) || (hist.length ? hist[hist.length - 1][1] : 0) || (set.cx && c.price ? U(c.price) : 0);
-  const src = useT ? 'TCGplayer market' : E(cm.trend) ? 'Cardmarket trend' : hist.length ? 'Last snapshot' : set.cx ? 'Collectr snapshot' : '';
+  const enPrint = set.game !== 'pk' && set.lang === 'ja';   // TCGplayer only sells English Lorcana / One Piece
+  const src = useT ? 'TCGplayer market' + (enPrint ? ' (English print)' : '') : E(cm.trend) ? 'Cardmarket trend' : hist.length ? 'Last snapshot' : set.cx ? 'Collectr snapshot' : '';
   const today = new Date().toISOString().slice(0, 10);
   if (nowV && (!hist.length || hist[hist.length - 1][0] !== today)) hist.push([today, nowV]);
   else if (nowV && hist.length) hist[hist.length - 1][1] = nowV;   // today's point matches the headline
+  // keep the popup's own "Market price" line in step with the freshest TCGplayer price (saved card lists can be days old)
+  if (useT && tv.marketPrice && Math.abs(tv.marketPrice - (c.price || 0)) > 0.005) {
+    c.price = tv.marketPrice;
+    const q = qty(set, c);
+    document.querySelectorAll('#dmain .facts dt').forEach(dt => { const dd = dt.nextElementSibling;
+      if (dt.textContent === 'Market price') dd.textContent = money(c.price); if (dt.textContent === 'Your value' && q) dd.textContent = money(q * c.price); });
+  }
   const row = (k, v, orig) => v ? `<div class="pxr"><span>${k}</span><b>${sgd(v)}</b><small>${orig}</small></div>` : '';
   const sources = [
-    tv.marketPrice || tv.lowPrice ? `<div class="pxs"><h4>TCGplayer <small>US marketplace · USD</small></h4>${row('Market', U(tv.marketPrice), '$' + (tv.marketPrice || 0).toFixed(2))}${row('Low', U(tv.lowPrice), '$' + (tv.lowPrice || 0).toFixed(2))}${row('Mid', U(tv.midPrice), '$' + (tv.midPrice || 0).toFixed(2))}</div>` : '',
+    tv.marketPrice || tv.lowPrice ? `<div class="pxs"><h4>TCGplayer <small>US marketplace · USD${enPrint ? ' · English print' : ''}</small></h4>${row('Market', U(tv.marketPrice), '$' + (tv.marketPrice || 0).toFixed(2))}${row('Low', U(tv.lowPrice), '$' + (tv.lowPrice || 0).toFixed(2))}${row('Mid', U(tv.midPrice), '$' + (tv.midPrice || 0).toFixed(2))}</div>` : '',
     cm.trend || cm.avg ? `<div class="pxs"><h4>Cardmarket <small>EU marketplace · EUR</small></h4>${row('Trend', E(cm.trend), '€' + (cm.trend || 0).toFixed(2))}${row('30-day average', E(cm.avg30), '€' + (cm.avg30 || 0).toFixed(2))}${row('7-day average', E(cm.avg7), '€' + (cm.avg7 || 0).toFixed(2))}${row('Lowest listing', E(cm.low), '€' + (cm.low || 0).toFixed(2))}</div>` : '',
   ].join('');
   box.innerHTML = `<div class="pxhead"><div><span class="pxlbl">Market value</span><b class="pxnow" id="pxNow">${nowV ? sgd(nowV) : 'No price yet'}</b>
@@ -782,6 +811,7 @@ async function loadPrices(set, c) {
     <div class="pxchart" id="pxChart"></div>
     <div class="pxrange" role="tablist">${RANGES.map(([k]) => `<button role="tab" data-rng="${k}" aria-selected="${k === '1M'}">${k}</button>`).join('')}</div>
     ${sources ? `<div class="pxsrcs">${sources}</div>` : '<p class="hint">No marketplace prices listed for this card yet.</p>'}
+    ${enPrint ? '<p class="hint">TCGplayer only lists the English print. Japanese prints often sell for a different price, so check SNKRDUNK' + (set.game === 'op' ? ' or Yuyu-tei' : '') + ' below.</p>' : ''}
     <h4 class="pxh">Check other sites</h4>
     <div class="pxlinks">${priceLinks(set, c, live, snap.p).map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${n} ↗</a>`).join('')}</div>`;
   const drawRange = key => {
@@ -838,7 +868,7 @@ function openCard(skey, cid) {
   const from = document.querySelector(`#view .c[data-sk="${CSS.escape(skey)}"][data-card="${CSS.escape(String(cid))}"] .im img`);
   const show = () => {
     $('sheetIn').innerHTML = '<div id="dmain"></div><section id="pxp" class="pxp" hidden></section>';
-    const priced = set.game === 'pk' && isHighEnd(set, c);
+    const priced = isHighEnd(set, c);
     $('sheetIn').classList.toggle('tall', priced);   // full height from the start, so it doesn't grow (and re-centre) when the prices arrive
     draw(); $('sheet').classList.remove('off', 'vt'); $('sheet').classList.add('on');
     if (priced) loadPrices(set, c);
