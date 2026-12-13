@@ -846,6 +846,42 @@ button:active:not(:disabled){scale:.96;transition-duration:.08s}
   button,.stile,.srow2,.pick,.binder,.tcg,.toast,.c img{transition:none}
   button:active,.stile:active,.srow2:active,.pick:active,.binder:active,.tcg:active,.c .im:active,.c .meta:active{scale:none}
 }
+
+/* ---------- Shop tab (shop.js) ---------- */
+.shtabs{margin:0 0 14px}
+.shtabs button[aria-selected=true]{background:var(--ink);color:var(--page)}
+.shbadge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;margin-left:4px;border-radius:999px;background:#e0533d;color:#fff;font-size:12px}
+.shcap{display:flex;flex-direction:column;gap:6px;padding:12px 14px;margin:0 0 10px;border:1px solid var(--line);border-radius:12px;background:var(--pocket)}
+.shcap input{min-height:28px;padding:0;border:0;background:none;accent-color:var(--ink)}
+.shfil{margin:0 0 10px}.shfil:empty{display:none}
+.kchip{min-height:34px;padding:0 14px;border-radius:999px;font-size:14px}
+.kchip[aria-pressed=true]{background:var(--ink);color:var(--page);border-color:var(--ink)}
+.shlist,.shitems{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.shrow{display:flex;align-items:center;gap:12px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--pocket);transition:opacity .22s ease,transform .22s ease}
+.shrow.gone{opacity:0;transform:translateX(16px)}
+.shrow img,.shimg{flex:none;width:44px;height:61px;border-radius:4px;object-fit:cover;background:var(--sleeve)}
+.shrow.sm img,.shrow.sm .shimg{width:34px;height:47px}
+.shtxt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.shtxt b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shtxt small{color:var(--mut);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shtxt .shnote{white-space:normal}
+.shlinks{display:flex;gap:10px;font-size:13px}.shlinks a{color:var(--mut)}
+.shpr{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.shpr b{font-size:15px;font-variant-numeric:tabular-nums}.shpr small{color:var(--mut);font-size:11.5px}
+.shadd{flex:none;min-width:84px;min-height:38px}
+.shx{flex:none;min-height:36px;width:36px;padding:0;border-radius:999px}
+.shfab{position:sticky;bottom:16px;display:block;margin:16px auto 0;padding:0 22px;min-height:48px;border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+html[data-device=phone] .shfab{bottom:calc(84px + env(safe-area-inset-bottom))}
+.shgrp{margin:18px 0 0;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--pocket)}
+.shgrp h3{font-size:19px;margin:0 0 8px}.shgrp h3 small{font-size:13px;font-weight:500;color:var(--mut);margin-left:6px}
+.shgrp .shrow{background:var(--page)}
+.shsteps{margin:0 0 12px;padding-left:20px;color:var(--mut);font-size:14px;line-height:1.5}.shsteps li{margin:4px 0}.shsteps b{color:var(--ink)}
+a.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;font-weight:600;text-decoration:none}
+a.btn.pri{background:var(--ink);color:var(--page)}
+.linkbtn{min-height:0;padding:0;border:0;background:none;text-decoration:underline;color:inherit;font:inherit}
+html[data-device=phone] .shrow{gap:10px;padding:8px}
+html[data-device=phone] .shadd{min-width:64px}
+html[data-device=phone] .side nav button svg{padding:4px 12px}
 </style></head><body>
 <div class="wrap">
   <div class="top"><span class="brand"><img src="icon.svg" alt="" width="34" height="34"><h1 id="title">TCG Hub</h1></span><button id="menuBtn" class="menubtn" aria-label="Open menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div>
@@ -858,6 +894,7 @@ button:active:not(:disabled){scale:.96;transition-duration:.08s}
     <button data-p="games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg><span>Home</span></button>
     <button data-p="missing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="12" height="16" rx="2" stroke-dasharray="3 2.5"/><path d="M8 21h10a2 2 0 0 0 2-2V7"/><path d="M8 11h4"/></svg><span>Missing</span></button>
     <button data-p="want"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 5.6a5 5 0 0 0-7.1 0L12 7.3l-1.7-1.7a5 5 0 0 0-7.1 7.1L12 21.5l8.8-8.8a5 5 0 0 0 0-7.1z"/></svg><span>Wishlist</span></button>
+    <button data-p="shop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg><span>Shop</span></button>
     <button data-p="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span>Settings</span></button>
   </nav>
   <div class="sfoot">
@@ -875,5 +912,6 @@ button:active:not(:disabled){scale:.96;transition-duration:.08s}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=34"></script>
-<script src="app.js?v=112"></script>
+<script src="app.js?v=119"></script>
+<script src="shop.js?v=3"></script>
 </body></html>

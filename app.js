@@ -201,7 +201,7 @@ const GAMES = {
       const j = await getJSON(`https://api.lorcast.com/v0/sets/${encodeURIComponent(id)}/cards`);
       return (j.results || j).map(c => {
         const iu = c.image_uris && c.image_uris.digital || {}, pr = c.prices || {};
-        const base = { n: c.collector_number, name: c.name + (c.version ? ' – ' + c.version : ''), r: c.rarity ? c.rarity.replace(/_/g, ' ') : '', img: iu.small || iu.normal, imgL: iu.large || iu.normal };
+        const base = { n: c.collector_number, name: c.name + (c.version ? ' – ' + c.version : ''), r: c.rarity ? c.rarity.replace(/_/g, ' ') : '', img: iu.normal || iu.small, imgL: iu.large || iu.normal };   // normal (488px) stays sharp on 2x/3x screens; small is only 146px
         const foilOnly = /enchanted|iconic|epic/i.test(c.rarity || '');   // these come only as foils
         const out = [];
         if (!foilOnly) out.push(Object.assign({ id: c.id, v: 'normal', price: +(pr.usd || 0) }, base));
@@ -254,13 +254,18 @@ function ownedBySet() { const m = {}; for (const k in S.own) { const i = k.lastI
 // sets that actually have cards in the collection
 function collected(game) { const m = ownedBySet(); return S.tracked.filter(s => (!game || s.game === game) && m[sk(s)]); }
 
+// lists saved before the Lorcana grid moved to sharper pictures: swap in the bigger file (same card, same address pattern)
+function sharpenCards(set, c) {
+  if (set.game === 'lc') c.forEach(x => { if (x.img && x.img.includes('/digital/small/')) x.img = x.img.replace('/digital/small/', '/digital/normal/'); });
+  return c;
+}
 async function loadCards(set, force) {
   const k = sk(set);
   const stale = c => c && c.length && ((set.game === 'lc' && (c[0].v === undefined || c.some(x => /epic/i.test(x.r) && x.v === 'foil')))
     || (set.game === 'pk' && set.lang === 'ja' && !c.some(x => x.img)));   // saved before the Japanese picture fallback   // saved before cold foils existed
   if (stale(cardsCache[k])) delete cardsCache[k];
   if (!force && cardsCache[k]) return cardsCache[k];
-  if (!force) { const c = await idb.get('cards:' + k).catch(() => null); if (c && !stale(c)) { c.sort(byNum); cardsCache[k] = c; if (GAMES[set.game].enrich && c.length && !c.some(x => x.r)) enrichSet(set, c); return c; } }
+  if (!force) { const c = await idb.get('cards:' + k).catch(() => null); if (c && !stale(c)) { sharpenCards(set, c).sort(byNum); cardsCache[k] = c; if (GAMES[set.game].enrich && c.length && !c.some(x => x.r)) enrichSet(set, c); return c; } }
   const cards = await GAMES[set.game].cards(set.id, set);
   cards.sort(byNum);
   // keep ticks made on an old "cold foil" entry for cards that only come as foils
@@ -324,7 +329,7 @@ function renderGames() {
   }).join('');
   $('view').innerHTML = `<section class="hubhead"><h2>Your collections</h2><p class="hubsum">Pick a game to see its sets and tick off your cards.</p></section>
     <div class="tcgs">${tiles}</div>`;
-  S.tracked.filter(s => !cardsCache[sk(s)]).forEach(s => idb.get('cards:' + sk(s)).then(c => { if (c) { c.sort(byNum); cardsCache[sk(s)] = c; if (ui.page === 'games') renderGames(); } }).catch(() => {}));
+  S.tracked.filter(s => !cardsCache[sk(s)]).forEach(s => idb.get('cards:' + sk(s)).then(c => { if (c) { sharpenCards(s, c).sort(byNum); cardsCache[sk(s)] = c; if (ui.page === 'games') renderGames(); } }).catch(() => {}));
 }
 
 /* ---------- game page: all sets as a list ---------- */
@@ -351,20 +356,30 @@ const SEREBII_LOGO = { SV9a: 'hotairarena', SV3a: 'ragingsurf', S7D: 'skyscrapin
 const logoSlug = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
 const LOCAL_LOGO = { SV3a: 'logos/SV3a.png' };
 const jpLogo = s => { if (LOCAL_LOGO[s.id]) return LOCAL_LOGO[s.id]; const f = SEREBII_LOGO[s.id] || (s.en ? logoSlug(s.en) : ''); return f ? `https://www.serebii.net/card/logo/${f}.png` : ''; };
+// Lorcana set logos saved in logos/ (keyed by Lorcast set code): official HD wordmarks from disneylorcana.com (.webp),
+// and Collectr's for sets 1-4 with the white backdrop cut out (.png)
+const LC_LOGO = { 1: 'png', 2: 'png', 3: 'png', 4: 'png', 5: 'webp', 6: 'webp', 7: 'webp', 8: 'webp', 9: 'webp', 10: 'webp', 11: 'webp', 12: 'webp', 13: 'webp', 14: 'webp' };
+const lcLogo = code => LC_LOGO[code] ? `logos/lc-${code}.${LC_LOGO[code]}` : '';
 const cxLogo = id => CX_LOGO[id] ? `https://public.getcollectr.com/public-assets/catalog-groups/group_${CX_LOGO[id]}.png?optimizer=image&format=webp&width=600&quality=80` : '';
 // last resort for sets nobody has a logo for (vintage sets, decks, promos): a typeset wordmark of the Japanese name
 const WORD = {};
 window.tcgWordHtml = id => { const n = WORD[id] || id; const short = n.replace(/^(ポケモンカードゲーム|強化拡張パック|拡張パック)\s*/, '');
   return `<span class="slogo tlogo" title="${esc(n)}"><b>${esc(short.length > 14 ? short.slice(0, 13) + '…' : short)}</b></span>`; };
-window.tcgLogoErr = img => { const id = img.dataset.k; const cx = cxLogo(id);
-  if (cx && img.src !== cx) { img.src = cx; img.parentNode.classList.add('wbg'); return; } img.parentNode.outerHTML = window.tcgWordHtml(id); };
+// Japanese set logos: Scrydex's 734px transparent wordmark first, then Serebii (smaller), then Collectr (white tile), then the name in text
+const scrydexId = id => { const l = String(id).toLowerCase(); return /^s\d/.test(l) ? 'swsh' + l.slice(1) : l; };
+const scrydexLogo = id => `https://images.scrydex.com/pokemon/${encodeURIComponent(scrydexId(id))}_ja-logo/large`;
+window.tcgLogoErr = img => { const id = img.dataset.k, next = JSON.parse(img.dataset.next || '[]');
+  const u = next.shift();
+  if (u) { img.dataset.next = JSON.stringify(next); img.parentNode.classList.toggle('wbg', u === cxLogo(id)); img.src = u; return; }
+  img.parentNode.outerHTML = window.tcgWordHtml(id); };
+// Scrydex answers an unknown set with a tall card-back picture instead of an error: treat that as missing
+window.tcgLogoOk = img => { if (img.naturalHeight > img.naturalWidth * 0.9 && /scrydex/.test(img.src)) window.tcgLogoErr(img); };
 const JSYM = {};
 window.tcgSymHtml = id => { const s = JSYM[id]; return `<span class="sico jsym"><img src="https://s3.limitlesstcg.com/sets/jp/${esc(id)}.png" alt="" loading="lazy" decoding="async" onerror="this.parentNode.outerHTML=window.tcgThumbHtml(this.dataset.k)" data-k="${esc(id)}"></span>`; };
 function setIcon(gk, s) {
   if (gk === 'pk' && (s.lang === 'ja' || s.thumbs)) {
-    WORD[s.id] = s.name; const u = jpLogo(s) || cxLogo(s.id);
-    if (!u) return window.tcgWordHtml(s.id);
-    return `<span class="slogo${u === cxLogo(s.id) ? ' wbg' : ''}"><img src="${esc(u)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-k="${esc(s.id)}" onerror="window.tcgLogoErr(this)"></span>`;
+    WORD[s.id] = s.name; const chain = [scrydexLogo(s.id), jpLogo(s), cxLogo(s.id)].filter(Boolean), u = chain.shift();
+    return `<span class="slogo"><img src="${esc(u)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-k="${esc(s.id)}" data-next="${esc(JSON.stringify(chain))}" onload="window.tcgLogoOk(this)" onerror="window.tcgLogoErr(this)"></span>`;
   }
   // Japanese Pokémon sets: the set symbol from Limitless TCG, else a card thumbnail, else the code
   if (gk === 'pk' && (s.lang === 'ja' || s.thumbs)) {
@@ -372,6 +387,7 @@ function setIcon(gk, s) {
     return `<span class="sico jsym"><img src="https://s3.limitlesstcg.com/sets/jp/${esc(s.id)}.png" alt="" loading="lazy" decoding="async" onerror="this.parentNode.outerHTML=window.tcgThumbHtml(this.dataset.k)" data-k="${esc(s.id)}"></span>`;
   }
   if (s.thumbs && s.thumbs.length) { THUMBSRC[s.id] = s; return thumbIcon(s); }
+  if (gk === 'lc' && lcLogo(s.code)) return `<span class="slogo"><img src="${esc(lcLogo(s.code))}" alt="" loading="lazy" decoding="async" onerror="this.parentNode.outerHTML='<span class=&quot;sico txt g-lcb&quot;>${esc(String(s.code))}</span>'"></span>`;
   return otherIcon(gk, s);
 }
 function thumbIcon(s) {
@@ -502,7 +518,7 @@ function binderView(set, cards) {
   const shown = pages.slice(start, start + per), last = start + shown.length; bookTotal = pages.length;
   const slot = c => { const qn = qty(set, c), hit = q && (c.n + ' ' + c.name).toLowerCase().includes(q);
     return `<div class="c bslot${qn ? ' own' : ''}${hit ? ' hit' : ''}" data-card="${esc(c.id)}" data-sk="${esc(sk(set))}">
-      <button class="im" data-toggle aria-label="${qn ? 'Owned' : 'Not owned'}: ${esc(c.name)}">${safeUrl(c.img || imgFallback(set, c)) ? `<img src="${esc(c.img || imgFallback(set, c))}" alt="" loading="lazy" decoding="async" data-fb="${esc(c.img ? imgFallback(set, c) : '')}" data-nm="${esc(c.name)}" onerror="window.cardImgErr(this)">` : `<span class="noimg">${esc(c.name)}</span>`}
+      <button class="im" data-toggle aria-label="${qn ? 'Owned' : 'Not owned'}: ${esc(c.name)}">${safeUrl(c.img || imgFallback(set, c)) ? `<img src="${esc(c.img || imgFallback(set, c))}" alt="" loading="lazy" decoding="async"${cardSrcset(c, '(max-width: 600px) 27vw, 130px')} data-fb="${esc(c.img ? imgFallback(set, c) : '')}" data-nm="${esc(c.name)}" onerror="window.cardImgErr(this)">` : `<span class="noimg">${esc(c.name)}</span>`}
       ${qn ? '' : `<span class="slotlbl"><small>Slot</small>#${esc(c.n)}</span>`}</button>${qn > 1 ? `<span class="q">×${qn}</span>` : ''}
       <button class="more" data-info aria-label="Details for ${esc(c.name)}">⋯</button></div>`; };
   const page = pg => `<section class="bpage2">${pg.map(slot).join('')}${Array.from({ length: PER - pg.length }, () => '<div class="bslot empty2" aria-hidden="true"></div>').join('')}</section>`;
@@ -600,12 +616,15 @@ function imgFallback(set, c) {
   if (set.lang === 'ja') { const u = `https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/${set.id}/${set.id}_${n}_R_JP_LG.png`; return u === c.img ? '' : u; }
   const alt = String(set.id).replace(/^([a-z]+)0(\d)/i, '$1$2').replace('.5', 'pt5'); return `https://images.pokemontcg.io/${alt}/${n}.png`;
 }
-window.cardImgErr = im => { const fb = im.dataset.fb; if (fb && im.src !== fb) { im.dataset.fb = ''; im.src = fb; return; }
+// TCGdex pictures come in 245px (low) and 600px (high): let the browser fetch the big one only where a card is drawn large enough to need it
+const cardSrcset = (c, sizes) => c.img && c.imgL && /\/low\.webp$/.test(c.img) && /\/high\.webp$/.test(c.imgL) && safeUrl(c.imgL)
+  ? ` srcset="${esc(c.img)} 245w, ${esc(c.imgL)} 600w" sizes="${sizes}"` : '';
+window.cardImgErr = im => { const fb = im.dataset.fb; if (fb && im.src !== fb) { im.dataset.fb = ''; im.removeAttribute('srcset'); im.src = fb; return; }
   const sp = document.createElement('span'); sp.className = 'noimg'; sp.textContent = im.dataset.nm || 'No picture yet'; im.replaceWith(sp); };
 function cardTile(set, c, showSet) {
   const q = qty(set, c), w = S.want[ck(set, c)];
   return `<div class="c${q ? ' own' : ''}" style="--g:${GAMES[set.game].color}" data-card="${esc(c.id)}" data-sk="${esc(sk(set))}">
-    <button class="im" data-toggle aria-label="${q ? 'Owned' : 'Not owned'}: ${esc(c.name)}"><span class="pnum">${esc(c.n)}</span>${safeUrl(c.img || imgFallback(set, c)) ? `<img src="${esc(c.img || imgFallback(set, c))}" alt="" loading="lazy" decoding="async" data-fb="${esc(c.img ? imgFallback(set, c) : '')}" data-nm="${esc(c.name)}" onerror="window.cardImgErr(this)">` : `<span class="noimg">${esc(c.name)}</span>`}</button>
+    <button class="im" data-toggle aria-label="${q ? 'Owned' : 'Not owned'}: ${esc(c.name)}"><span class="pnum">${esc(c.n)}</span>${safeUrl(c.img || imgFallback(set, c)) ? `<img src="${esc(c.img || imgFallback(set, c))}" alt="" loading="lazy" decoding="async"${cardSrcset(c, '(max-width: 600px) 31vw, (max-width: 1100px) 22vw, 190px')} data-fb="${esc(c.img ? imgFallback(set, c) : '')}" data-nm="${esc(c.name)}" onerror="window.cardImgErr(this)">` : `<span class="noimg">${esc(c.name)}</span>`}</button>
     <span class="tick" aria-hidden="true">✓</span>${q > 1 ? `<span class="q">×${q}</span>` : ''}${w ? '<span class="w" title="On wishlist">★</span>' : ''}
     <button class="more" data-info aria-label="Details for ${esc(c.name)}">⋯</button>
     <button class="meta" data-info aria-label="Details for ${esc(c.name)}"><span class="nm">${esc(c.name)}</span>${c.v === 'foil' || c.v === 'foilonly' ? '<span class="foil">Cold foil</span>' : ''}<span class="sub"><span>${esc(c.n)}</span><span>${c.price ? money(c.price) : ''}</span></span>
@@ -969,7 +988,7 @@ const cloud = (() => {
   const cfg = window.FIREBASE_CONFIG, fb = window.firebase;
   const on = !!(cfg && fb);
   let auth = null, db = null, user = null, ref = null, unsub = null, timer = null, status = '', applying = false, ready = !on;
-  const pack = () => ({ tracked: S.tracked, own: S.own, want: S.want, updated: Date.now() });
+  const pack = () => ({ tracked: S.tracked, own: S.own, want: S.want, cart: S.cart || {}, updated: Date.now() });
   function merge(r) {   // first sign-in on a device: combine what's here with what's in the account
     const own = Object.assign({}, r.own || {});
     for (const k in S.own) own[k] = Math.max(own[k] || 0, S.own[k]);
@@ -978,7 +997,7 @@ const cloud = (() => {
     S.tracked.forEach(t => { if (!seen.has(sk(t))) tr.push(t); });
     return { own, want, tracked: tr };
   }
-  function apply(d) { applying = true; S.own = d.own || {}; S.want = d.want || {}; S.tracked = d.tracked || []; try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {} applying = false; render(); }
+  function apply(d) { applying = true; S.own = d.own || {}; S.want = d.want || {}; S.tracked = d.tracked || []; if (d.cart) S.cart = d.cart; try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {} applying = false; render(); }
   function setStatus(t) { status = t; const el = $('syncStatus'); if (el) el.textContent = t; }
   if (on) {
     fb.initializeApp(cfg); auth = fb.auth(); db = fb.firestore();
@@ -1173,7 +1192,7 @@ function render() {
   document.body.classList.toggle('loginmode', gate);
   if (gate) { $('view').innerHTML = cloud.waiting() ? '<p class="hint" style="text-align:center;margin-top:30vh">Loading…</p>' : cloud.loginScreen(); startArc(); return; }
   if (ui.page === 'login') ui.page = 'games';
-  return ({ games: renderGames, game: renderGame, set: renderSet, missing: () => renderList('missing'), want: () => renderList('want'), settings: renderSettings })[ui.page]();
+  return ({ games: renderGames, game: renderGame, set: renderSet, missing: () => renderList('missing'), want: () => renderList('want'), shop: () => window.tcgShop ? window.tcgShop.render() : null, settings: renderSettings })[ui.page]();
 }
 
 /* ---------- motion: iOS-style screen changes ---------- */
@@ -1300,6 +1319,8 @@ $('file').addEventListener('change', async e => {
 });
 
 /* ---------- online indicator + service worker ---------- */
+// what the Shop tab (shop.js) needs from the app
+window.TCGHub = { $, esc, sgd, toast, save, swap, fxRates, collected, loadCards, visible, qty, ck, isHighEnd, ui, get S() { return S; } };
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 

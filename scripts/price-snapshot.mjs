@@ -6,7 +6,7 @@
 // Writes data/prices/<en|ja|lc|op>/<setId>.json and data/prices/fx.json. The app reads them to draw each card's price chart.
 // Run: node scripts/price-snapshot.mjs   (GitHub Actions runs it once a day)
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
-import { CAT, groupFor, productIndex, todaysPrices, numKey } from './tcgcsv.mjs';
+import { CAT, groupFor, productIndex, todaysPrices, shopIndex, numKey } from './tcgcsv.mjs';
 
 // TCGdex rarity names that count as "AR and above" (same list as HIGH_RARITY in app.js)
 const HIGH = ['Illustration rare', 'Special illustration rare', 'Ultra Rare', 'Hyper rare', 'Mega Hyper Rare', 'Black White Rare',
@@ -52,6 +52,19 @@ async function saveSet(dir, id, cat, g, cards) {
   console.log(`${dir}/${id}: ${cards.length} cards, ${n} prices${g ? ' · ' + g.name : ' · no TCGplayer group'}`);
   return { key: `${dir}/${id}`, n };
 }
+// Shopping list: today's cheapest TCGplayer listing for every card of a set (the app's Shop tab filters these to cards you're missing).
+// data/shop/<dir>/<setId>.json = { line, set, c: { cardId: [productId, TCGplayer name, lowest USD, market USD] } }
+const LINE = { [CAT.en]: 'Pokemon', [CAT.ja]: 'Pokemon Japan', [CAT.lc]: 'Lorcana TCG', [CAT.op]: 'One Piece Card Game' };
+let shopped = 0;
+async function saveShop(dir, id, g, pairs) {   // pairs: [appCardId, productId]
+  if (!g) return;
+  const idx = await shopIndex(g).catch(() => new Map()), c = {};
+  for (const [cid, pid] of pairs) { const x = pid && idx.get(pid); if (x) c[cid] = [pid, x.name, x.low, x.mkt]; }
+  if (!Object.keys(c).length) return;
+  await mkdir(`data/shop/${dir}`, { recursive: true });
+  await writeFile(`data/shop/${dir}/${id}.json`, JSON.stringify({ updated: today, line: LINE[g.cat], set: g.abbr, c }));
+  shopped += Object.keys(c).length;
+}
 const tcgList = async (cat, code, name, byName) => {
   try { const g = await groupFor(cat, code, name); if (!g) return { g: null, pid: new Map(), tp: new Map() };
     const [pid, tp] = await Promise.all([productIndex(g, byName), todaysPrices(g)]); return { g, pid, tp }; }
@@ -88,9 +101,10 @@ for (const [lang, id] of pkSets) {
       .forEach(c => high[lang].set(c.id, { r: 'Secret (numbered above the set)', name: c.name, n: c.localId }));
     ids = [...high[lang].keys()].filter(k => k.startsWith(id + '-'));
   }
-  if (!ids.length) { console.log(`${lang}/${id}: no AR-and-above cards found`); continue; }
   // TCGplayer market prices for the whole set in two requests (tcgcsv); also covers Japanese cards TCGdex has no TCGplayer price for
   const { g, pid, tp } = await tcgList(CAT[lang], id, lang === 'en' ? st?.name : null);
+  await saveShop(lang, id, g, (st?.cards || []).map(c => [c.id, pid.get(numKey(c.localId))]));
+  if (!ids.length) { console.log(`${lang}/${id}: no AR-and-above cards found`); continue; }
   const cards = [];
   await pool(ids, 8, async cid => {
     const d = await getJSON(`${API}/${lang}/cards/${encodeURIComponent(cid)}`).catch(() => null); if (!d) return;
@@ -100,13 +114,21 @@ for (const [lang, id] of pkSets) {
   const r = await saveSet(lang, id, CAT[lang], g, cards); done.push(r.key); total += r.n;
 }
 
+// Japanese sets too new for TCGdex come from Collectr's list (data/collectr-jp.json), which carries TCGplayer product ids
+for (const x of (await readJSON('data/collectr-jp.json', { sets: [] })).sets) {
+  if (!x.cxGroup || done.includes(`ja/${x.id}`)) continue;
+  const g = await groupFor(CAT.ja, x.id, null).catch(() => null) || { cat: CAT.ja, groupId: x.cxGroup, abbr: x.id };
+  await saveShop('ja', x.id, g, (x.cards || []).map(([n, , , , pid]) => [`${x.id}-${n}`, pid]));
+}
+
 /* ---------- Lorcana: Lorcast lists each card's TCGplayer product id ---------- */
 const lcSets = ((await getJSON('https://api.lorcast.com/v0/sets').catch(() => null))?.results || []).filter(s => /^\d+$/.test(s.code));
 for (const s of lcSets) {
   const list = (await getJSON(`https://api.lorcast.com/v0/sets/${s.id}/cards`).catch(() => null)) || [];
-  const hi = (list.results || list).filter(c => LC_HIGH.test(c.rarity || ''));
-  if (!hi.length) continue;
+  const all = list.results || list, hi = all.filter(c => LC_HIGH.test(c.rarity || ''));
   const { g, tp } = await tcgList(CAT.lc, s.code, s.name);
+  await saveShop('lc', s.id, g, all.filter(c => !LC_HIGH.test(c.rarity || '')).map(c => [c.id, c.tcgplayer_id]));
+  if (!hi.length) continue;
   const cards = hi.map(c => ({ id: c.id, n: c.collector_number, name: c.name + (c.version ? ' – ' + c.version : ''), r: c.rarity.replace(/_/g, ' '),
     p: c.tcgplayer_id || undefined, t: (c.tcgplayer_id && tp.get(c.tcgplayer_id)) || r2(+(c.prices?.usd_foil || c.prices?.usd || 0)) }));
   const r = await saveSet('lc', s.id, CAT.lc, g, cards); done.push(r.key); total += r.n;
@@ -117,12 +139,14 @@ const opSets = (await getJSON('https://optcgapi.com/api/allSets/').catch(() => n
 for (const s of opSets) {
   const list = (await getJSON(`https://optcgapi.com/api/sets/${encodeURIComponent(s.set_id)}/`).catch(() => null)) || [];
   const seen = new Set(), hi = list.filter(c => opHigh(c) && !seen.has(c.card_image_id) && seen.add(c.card_image_id));
-  if (!hi.length) continue;
   const { g, pid, tp } = await tcgList(CAT.op, s.set_id, s.set_name, true);
+  const seen2 = new Set();
+  await saveShop('op', s.set_id, g, list.filter(c => !opHigh(c) && c.card_image_id && !seen2.has(c.card_image_id) && seen2.add(c.card_image_id)).map(c => [c.card_image_id, pid.get((c.card_name || '').toLowerCase())]));
+  if (!hi.length) continue;
   const cards = hi.map(c => { const prod = pid.get((c.card_name || '').toLowerCase());
     return { id: c.card_image_id, n: c.card_set_id, name: c.card_name, r: c.rarity, p: prod, t: (prod && tp.get(prod)) || r2(+(c.market_price || 0)) }; });
   const r = await saveSet('op', s.set_id, CAT.op, g, cards); done.push(r.key); total += r.n;
 }
 
 await writeFile('data/prices/index.json', JSON.stringify({ updated: today, sets: done }));
-console.log(`Done: ${total} prices saved for ${today} across ${done.length} sets`);
+console.log(`Done: ${total} prices saved for ${today} across ${done.length} sets; ${shopped} shop prices`);

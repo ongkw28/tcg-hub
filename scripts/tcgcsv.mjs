@@ -21,15 +21,20 @@ export async function groupFor(cat, code, name) {
   const low = s => (s || '').toLowerCase(), bare = s => low(s).replace(/[-\s]/g, '');
   let g = code ? gs.find(x => bare(x.abbreviation) === bare(code)) : null;
   if (!g && name) g = gs.find(x => low(x.name) === low(name)) || gs.find(x => low(x.name).endsWith(': ' + low(name))) || gs.find(x => low(x.name).endsWith(': ' + low(name) + ' base set')) || gs.find(x => low(x.name).includes(low(name)));
-  return g ? { cat, groupId: g.groupId, name: g.name } : null;
+  return g ? { cat, groupId: g.groupId, name: g.name, abbr: g.abbreviation } : null;
 }
 
 // card number as both sides write it: "201/165" and "201" -> "201", "007" -> "7", "GRA" -> "GRA"
 export const numKey = n => { const s = String(n).split('/')[0].trim(); return /^\d+$/.test(s) ? String(+s) : s.toUpperCase(); };
 
 // number -> TCGplayer productId for one group (single cards only; a plain printing wins over a variant)
-export async function productIndex({ cat, groupId }, byName) {
-  const res = (await get(`${TCGCSV}/tcgplayer/${cat}/${groupId}/products`))?.results || [];
+// one download per group, shared by the price chart and the shopping list
+const cache = new Map();
+const groupFile = (g, kind) => { const k = `${g.cat}/${g.groupId}/${kind}`;
+  if (!cache.has(k)) cache.set(k, get(`${TCGCSV}/tcgplayer/${k}`).then(j => j?.results || [])); return cache.get(k); };
+
+export async function productIndex(g, byName) {
+  const res = await groupFile(g, 'products');
   if (byName) return new Map(res.map(p => [p.name.toLowerCase(), p.productId]));   // One Piece: optcgapi uses TCGplayer's exact product names
   const map = new Map();
   for (const p of res) {
@@ -52,4 +57,20 @@ export function priceIndex(results) {
   return new Map([...best].map(([k, b]) => [k, Math.round(b.v * 100) / 100]));
 }
 
-export const todaysPrices = async g => priceIndex((await get(`${TCGCSV}/tcgplayer/${g.cat}/${g.groupId}/prices`))?.results);
+export const todaysPrices = async g => priceIndex(await groupFile(g, 'prices'));
+
+// Shopping list: productId -> { name, low, mkt } for every single card in a group (USD).
+// "low" is the cheapest listing of the plain printing (never reverse holo); Lorcana prefers the non-foil printing.
+export async function shopIndex(g) {
+  const [products, prices] = await Promise.all([groupFile(g, 'products'), groupFile(g, 'prices')]);
+  const rank = t => /reverse/i.test(t) ? 9 : /^normal$/i.test(t) ? 0 : /^holofoil$/i.test(t) ? 1 : 2;
+  const best = new Map();
+  for (const x of prices) {
+    if (!x.lowPrice && !x.marketPrice) continue;
+    const r = rank(x.subTypeName), b = best.get(x.productId);
+    if (r < 9 && (!b || r < b.r)) best.set(x.productId, { r, low: x.lowPrice || x.marketPrice, mkt: x.marketPrice || x.lowPrice });
+  }
+  const out = new Map();
+  for (const p of products) { const b = best.get(p.productId); if (b) out.set(p.productId, { name: p.name, low: Math.round(b.low * 100) / 100, mkt: Math.round(b.mkt * 100) / 100 }); }
+  return out;
+}
