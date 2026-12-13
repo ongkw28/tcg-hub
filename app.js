@@ -7,10 +7,13 @@
 /* ---------- helpers ---------- */
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const safeUrl = u => (typeof u === 'string' && u.startsWith('https://')) ? u : '';
+const safeUrl = u => (typeof u === 'string' && (u.startsWith('https://') || /^cards\/[\w.-]+$/.test(u))) ? u : '';
 const money = v => '$' + (v || 0).toFixed(2);
-const numKey = n => { const m = String(n).match(/\d+/); return m ? +m[0] : 99999; };
-const toast = msg => { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', 2200); };
+// cards with letter codes go after the numbered ones: the R/G/B secret cards in that order, then basic energies in type order
+const TAIL = ['R', 'G', 'B', 'GRA', 'FIR', 'WAT', 'LIG', 'PSY', 'FIG', 'DAR', 'MET', 'FAI'];
+const numKey = n => { const m = String(n).match(/\d+/); if (m) return +m[0]; const i = TAIL.indexOf(String(n)); return i < 0 ? 99999 : 100000 + i; };
+const byNum = (a, b) => numKey(a.n) - numKey(b.n) || String(a.n).localeCompare(String(b.n));
+const toast = msg => { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2200); };
 const W = ms => new Promise(r => setTimeout(r, ms));
 
 async function getJSON(url, tries = 3) {
@@ -168,7 +171,8 @@ const GAMES = {
       return (s.cards || []).map(c => {
         const n = parseInt(c.localId, 10);
         // Japanese cards with no TCGdex picture: fall back to Limitless TCG's card image
-        const jfb = lang === 'ja' && !isNaN(n) ? `https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/${id}/${id}_${n}_R_JP_LG.png` : '';
+        const jn = !isNaN(n) ? n : ENERGY_CODE[c.localId];
+        const jfb = lang === 'ja' && jn ? `https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/${id}/${id}_${jn}_R_JP_LG.png` : '';
         if (!c.image && jfb) return { id: c.id, n: c.localId, name: c.name, r: '', img: jfb, imgL: jfb, price: 0 };
         const fb = (isNaN(n) || lang !== 'en') ? '' : `https://images.pokemontcg.io/${alt}/${n}`;
         return { id: c.id, n: c.localId, name: c.name, r: '', img: c.image ? c.image + '/low.webp' : (fb && fb + '.png'), imgL: c.image ? c.image + '/high.webp' : (fb && fb + '_hires.png'), price: 0 };
@@ -256,9 +260,9 @@ async function loadCards(set, force) {
     || (set.game === 'pk' && set.lang === 'ja' && !c.some(x => x.img)));   // saved before the Japanese picture fallback   // saved before cold foils existed
   if (stale(cardsCache[k])) delete cardsCache[k];
   if (!force && cardsCache[k]) return cardsCache[k];
-  if (!force) { const c = await idb.get('cards:' + k).catch(() => null); if (c && !stale(c)) { cardsCache[k] = c; if (GAMES[set.game].enrich && c.length && !c.some(x => x.r)) enrichSet(set, c); return c; } }
+  if (!force) { const c = await idb.get('cards:' + k).catch(() => null); if (c && !stale(c)) { c.sort(byNum); cardsCache[k] = c; if (GAMES[set.game].enrich && c.length && !c.some(x => x.r)) enrichSet(set, c); return c; } }
   const cards = await GAMES[set.game].cards(set.id, set);
-  cards.sort((a, b) => numKey(a.n) - numKey(b.n) || String(a.n).localeCompare(String(b.n)));
+  cards.sort(byNum);
   // keep ticks made on an old "cold foil" entry for cards that only come as foils
   let moved = false;
   cards.filter(c => c.v === 'foilonly').forEach(c => { [S.own, S.want].forEach(m => { const old = sk(set) + ':' + c.id + '_foil';
@@ -320,7 +324,7 @@ function renderGames() {
   }).join('');
   $('view').innerHTML = `<section class="hubhead"><h2>Your collections</h2><p class="hubsum">Pick a game to see its sets and tick off your cards.</p></section>
     <div class="tcgs">${tiles}</div>`;
-  S.tracked.filter(s => !cardsCache[sk(s)]).forEach(s => idb.get('cards:' + sk(s)).then(c => { if (c) { cardsCache[sk(s)] = c; if (ui.page === 'games') renderGames(); } }).catch(() => {}));
+  S.tracked.filter(s => !cardsCache[sk(s)]).forEach(s => idb.get('cards:' + sk(s)).then(c => { if (c) { c.sort(byNum); cardsCache[sk(s)] = c; if (ui.page === 'games') renderGames(); } }).catch(() => {}));
 }
 
 /* ---------- game page: all sets as a list ---------- */
@@ -498,7 +502,7 @@ function binderView(set, cards) {
   const shown = pages.slice(start, start + per), last = start + shown.length; bookTotal = pages.length;
   const slot = c => { const qn = qty(set, c), hit = q && (c.n + ' ' + c.name).toLowerCase().includes(q);
     return `<div class="c bslot${qn ? ' own' : ''}${hit ? ' hit' : ''}" data-card="${esc(c.id)}" data-sk="${esc(sk(set))}">
-      <button class="im" data-toggle aria-label="${qn ? 'Owned' : 'Not owned'}: ${esc(c.name)}">${safeUrl(c.img) ? `<img src="${esc(c.img)}" alt="" loading="lazy" data-fb="${esc(imgFallback(set, c))}" data-nm="${esc(c.name)}" onerror="window.cardImgErr(this)">` : `<span class="noimg">${esc(c.name)}</span>`}
+      <button class="im" data-toggle aria-label="${qn ? 'Owned' : 'Not owned'}: ${esc(c.name)}">${safeUrl(c.img || imgFallback(set, c)) ? `<img src="${esc(c.img || imgFallback(set, c))}" alt="" loading="lazy" data-fb="${esc(c.img ? imgFallback(set, c) : '')}" data-nm="${esc(c.name)}" onerror="window.cardImgErr(this)">` : `<span class="noimg">${esc(c.name)}</span>`}
       ${qn ? '' : `<span class="slotlbl"><small>Slot</small>#${esc(c.n)}</span>`}</button>${qn > 1 ? `<span class="q">×${qn}</span>` : ''}
       <button class="more" data-info aria-label="Details for ${esc(c.name)}">⋯</button></div>`; };
   const page = pg => `<section class="bpage2">${pg.map(slot).join('')}${Array.from({ length: PER - pg.length }, () => '<div class="bslot empty2" aria-hidden="true"></div>').join('')}</section>`;
@@ -507,21 +511,39 @@ function binderView(set, cards) {
     <button class="bside" data-flip="1"${last >= pages.length ? ' disabled' : ''} aria-label="Next page">›</button></div>
     <p class="bpos2">${shown.length > 1 ? `Pages ${start + 1}–${last}` : `Page ${start + 1}`} of ${pages.length}</p>`;
 }
-// size the pockets so the whole spread fits on screen without scrolling
+// size the pockets as large as the screen allows.
+// Wide screens (two-page spread): the whole spread fits under the header and the page doesn't scroll.
+// Phones and portrait iPads (one page): the page scrolls, and the binder is sized so one full page fits on screen.
 function fitBook() {
-  document.body.classList.toggle('bmode', !!$('book'));
-  const b = $('book'); if (!b) return;
-  // the binder takes whatever height is left under the header, so the page never scrolls
+  const b = $('book');
+  document.body.classList.toggle('bmode', !!b);
+  if (!b) { document.body.classList.remove('bscroll'); return; }
+  const rows = ROWSP(), cols = COLSP(), per = b.classList.contains('two') ? 2 : 1, wrap = b.parentNode;
+  // measure everything that isn't a pocket (cover, spine, arrows, gaps) at a known pocket size, then give the rest to the pockets
   b.style.setProperty('--cw', '40px');
-  const top = b.getBoundingClientRect().top + scrollY, label = 34, rows = ROWSP(), cols = COLSP(), per = b.classList.contains('two') ? 2 : 1;
-  const gap = 8, pad = 14, availH = innerHeight - top - label - 12 - 40;   // 40 = binder cover around the pages
-  const hCard = (availH - pad * 2 - gap * (rows - 1)) / rows;
-  const wAvail = (b.parentNode.clientWidth - 100 - 40 - (per - 1) * 44 - (per === 1 ? 26 : 0)) / per;
-  const wCard = (wAvail - pad * 2 - gap * (cols - 1)) / cols;
-  b.style.setProperty('--cw', Math.max(36, Math.min(wCard, hCard * 63 / 88)) + 'px');
-  scrollTo(0, 0);
+  const stacked = getComputedStyle(wrap).display === 'grid';   // phones: arrows sit under the binder, not beside it
+  const gapW = parseFloat(getComputedStyle(wrap).columnGap) || 0, kids = [...wrap.children];
+  const fixedW = (stacked ? b.offsetWidth : kids.reduce((w, k) => w + k.offsetWidth, 0) + gapW * (kids.length - 1)) - cols * per * 40;
+  const fixedH = wrap.offsetHeight - rows * 40 * 88 / 63;
+  const wCard = (wrap.clientWidth - fixedW) / (cols * per);
+  const label = 30, wide = per > 1;
+  document.body.classList.toggle('bscroll', !wide);
+  const top = wide ? b.getBoundingClientRect().top + scrollY : 12;
+  const bar = document.documentElement.dataset.device === 'phone' ? ($('side')?.offsetHeight || 0) : 0;   // phone tab bar covers the bottom
+  const hCard = (innerHeight - bar - top - label - 12 - fixedH) / rows * 63 / 88;
+  b.style.setProperty('--cw', Math.floor(Math.max(36, Math.min(wCard, hCard))) + 'px');
+  if (wide) scrollTo(0, 0);
+  else if (ui._fitScroll) {   // just switched to the binder, changed pockets or turned a page: bring the binder into view
+    const o = document.querySelector('.bopts'); if (o) scrollTo({ top: Math.max(0, o.getBoundingClientRect().top + scrollY - 8), behavior: 'instant' });
+  }
+  ui._fitScroll = false;
 }
-addEventListener('resize', fitBook);
+// rotating an iPad (or resizing a window) can switch between one page and a two-page spread
+let fitT;
+addEventListener('resize', () => { clearTimeout(fitT); fitT = setTimeout(() => {
+  const b = $('book'); if (!b) return;
+  if (b.classList.contains('two') !== (spreadSize() > 1)) renderSet(); else fitBook();
+}, 120); });
 let bookFlip = 0;
 let bookTotal = 0;
 const SPINE = '<div class="bspine" aria-hidden="true"><i class="plate"></i><b></b><b></b><b></b></div>';
@@ -567,7 +589,13 @@ addEventListener('touchend', e => {
 
 /* ---------- set page: full card list to tick off ---------- */
 // when a card picture fails: try a second source, then show the card's name instead of a broken image
+// TCGdex names basic energies GRA, FIR…; Limitless files them under the one-letter type code
+const ENERGY_CODE = { GRA: 'G', FIR: 'R', WAT: 'W', LIG: 'L', PSY: 'P', FIG: 'F', DAR: 'D', MET: 'M', FAI: 'Y' };
+// pictures no image site has, saved in cards/ (keyed by card id)
+const LOCAL_CARD = { 'M6a-B': 'cards/M6a-B.jpg', 'M6a-G': 'cards/M6a-G.jpg', 'M6a-R': 'cards/M6a-R.jpg' };
 function imgFallback(set, c) {
+  if (LOCAL_CARD[c.id]) return LOCAL_CARD[c.id] === c.img ? '' : LOCAL_CARD[c.id];
+  if (set.game === 'pk' && set.lang === 'ja' && ENERGY_CODE[c.n]) { const u = `https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/${set.id}/${set.id}_${ENERGY_CODE[c.n]}_R_JP_LG.png`; return u === c.img ? '' : u; }
   const n = parseInt(c.n, 10); if (set.game !== 'pk' || isNaN(n)) return '';
   if (set.lang === 'ja') { const u = `https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/${set.id}/${set.id}_${n}_R_JP_LG.png`; return u === c.img ? '' : u; }
   const alt = String(set.id).replace(/^([a-z]+)0(\d)/i, '$1$2').replace('.5', 'pt5'); return `https://images.pokemontcg.io/${alt}/${n}.png`;
@@ -577,7 +605,7 @@ window.cardImgErr = im => { const fb = im.dataset.fb; if (fb && im.src !== fb) {
 function cardTile(set, c, showSet) {
   const q = qty(set, c), w = S.want[ck(set, c)];
   return `<div class="c${q ? ' own' : ''}" style="--g:${GAMES[set.game].color}" data-card="${esc(c.id)}" data-sk="${esc(sk(set))}">
-    <button class="im" data-toggle aria-label="${q ? 'Owned' : 'Not owned'}: ${esc(c.name)}"><span class="pnum">${esc(c.n)}</span>${safeUrl(c.img) ? `<img src="${esc(c.img)}" alt="" loading="lazy" data-fb="${esc(imgFallback(set, c))}" data-nm="${esc(c.name)}" onerror="window.cardImgErr(this)">` : `<span class="noimg">${esc(c.name)}</span>`}</button>
+    <button class="im" data-toggle aria-label="${q ? 'Owned' : 'Not owned'}: ${esc(c.name)}"><span class="pnum">${esc(c.n)}</span>${safeUrl(c.img || imgFallback(set, c)) ? `<img src="${esc(c.img || imgFallback(set, c))}" alt="" loading="lazy" data-fb="${esc(c.img ? imgFallback(set, c) : '')}" data-nm="${esc(c.name)}" onerror="window.cardImgErr(this)">` : `<span class="noimg">${esc(c.name)}</span>`}</button>
     <span class="tick" aria-hidden="true">✓</span>${q > 1 ? `<span class="q">×${q}</span>` : ''}${w ? '<span class="w" title="On wishlist">★</span>' : ''}
     <button class="more" data-info aria-label="Details for ${esc(c.name)}">⋯</button>
     <button class="meta" data-info aria-label="Details for ${esc(c.name)}"><span class="nm">${esc(c.name)}</span>${c.v === 'foil' || c.v === 'foilonly' ? '<span class="foil">Cold foil</span>' : ''}<span class="sub"><span>${esc(c.n)}</span><span>${c.price ? money(c.price) : ''}</span></span>
@@ -615,7 +643,7 @@ async function renderSet() {
   const pill = (k, n, cur, attr) => `<button class="pill" ${attr}="${k}" aria-pressed="${cur === k}">${n}</button>`;
   const stat = (k, v, cls) => `<div><span>${k}</span><b${cls ? ` class="${cls}"` : ''}>${v}</b></div>`;
   const table = () => `<div class="ctable"><div class="ctr cth"><span></span><span>#</span><span>Name</span><span>Rarity</span><span>Price</span><span>Owned</span></div>${list.map(c => { const qn = qty(set, c);
-    return `<div class="ctr c${qn ? ' own' : ''}" data-card="${esc(c.id)}" data-sk="${esc(sk(set))}"><button class="im" data-toggle aria-label="${qn ? 'Owned' : 'Not owned'}: ${esc(c.name)}">${safeUrl(c.img) ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : ''}</button>
+    return `<div class="ctr c${qn ? ' own' : ''}" data-card="${esc(c.id)}" data-sk="${esc(sk(set))}"><button class="im" data-toggle aria-label="${qn ? 'Owned' : 'Not owned'}: ${esc(c.name)}">${safeUrl(c.img || imgFallback(set, c)) ? `<img src="${esc(c.img || imgFallback(set, c))}" alt="" loading="lazy">` : ''}</button>
       <span class="tn">${esc(c.n)}</span><button class="meta tname" data-info>${esc(c.name)}${c.v === 'foil' || c.v === 'foilonly' ? ' <span class="foil">Cold foil</span>' : ''}</button><span class="tr">${esc(c.r || '')}</span><span class="tp">${c.price ? money(c.price) : ''}</span>
       <button class="tq" data-toggle aria-label="Toggle owned">${qn ? '✓' + (qn > 1 ? ' ×' + qn : '') : '+'}</button></div>`; }).join('')}</div>`;
   const rchips = rarities.map(r => { const a = cards.filter(c => c.r === r); return `<button class="rchip" data-r="${esc(r)}" aria-pressed="${ui.rarity === r}">${esc(r)} <b>${a.filter(c => qty(set, c)).length}/${a.length}</b></button>`; }).join('');
@@ -684,16 +712,117 @@ function renderSettings() {
 }
 
 /* ---------- card detail sheet ---------- */
+/* ---------- prices for AR-and-above cards: live TCGplayer + Cardmarket, chart from our daily snapshots (data/prices) ---------- */
+// TCGdex rarity names (and Collectr codes) that count as "AR and above"; keep in step with scripts/price-snapshot.mjs
+const HIGH_RARITY = ['Illustration rare', 'Special illustration rare', 'Ultra Rare', 'Hyper rare', 'Mega Hyper Rare', 'Black White Rare',
+  'Character Rare', 'Character Super Rare', 'Shiny Ultra Rare', 'Secret Rare', 'Futuristic Rare', 'Mega Attack Rare', 'RGB Rare',
+  'AR', 'SAR', 'SR', 'UR', 'HR', 'MUR', 'BWR', 'CHR', 'CSR', 'SSR', 'IR', 'SIR'];
+function isHighEnd(set, c) {
+  if (HIGH_RARITY.includes(c.r)) return true;
+  const n = parseInt(c.n, 10), official = +set.total || 0;
+  return set.lang === 'ja' && official > 0 && n > official;   // numbered above the set (e.g. 205/187): a secret rare
+}
+const sgd = v => 'S$' + (v || 0).toLocaleString('en-SG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const priceFiles = {};
+const getPriceFile = path => priceFiles[path] || (priceFiles[path] = fetch(path, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null));
+async function fxRates() {
+  const fx = await getPriceFile('data/prices/fx.json');
+  const days = fx ? Object.keys(fx).sort() : [];
+  if (days.length) return { byDay: fx, now: fx[days[days.length - 1]] };
+  const live = await fetch('https://api.frankfurter.dev/v1/latest?base=EUR&symbols=SGD,USD').then(r => r.json()).catch(() => null);
+  return { byDay: {}, now: live ? { usd: live.rates.SGD / live.rates.USD, eur: live.rates.SGD } : { usd: 1.3, eur: 1.4 } };
+}
+// links that open the card on other price sites
+function priceLinks(set, c, live) {
+  const ja = set.lang === 'ja', num = c.n + (set.total ? '/' + String(set.total).padStart(String(c.n).length, '0') : '');
+  const en = set.en || set.name, q = encodeURIComponent;
+  const ebayQ = ja ? `${num} ${set.id} japanese` : `${c.name} ${num}`;
+  const tcgId = live && live.tcgplayer && (Object.values(live.tcgplayer).find(v => v && v.productId) || {}).productId;
+  const L = [
+    ['PriceCharting', `https://www.pricecharting.com/search-products?q=${q(`${ja ? 'japanese ' : ''}${en} ${parseInt(c.n, 10) || c.n}`)}&type=prices`],
+    ['eBay sold', `https://www.ebay.com/sch/i.html?_nkw=${q(ebayQ)}&LH_Sold=1&LH_Complete=1`],
+    ['eBay PSA 10', `https://www.ebay.com/sch/i.html?_nkw=${q(ebayQ + ' PSA 10')}&LH_Sold=1&LH_Complete=1`],
+    ['TCGplayer', tcgId ? `https://www.tcgplayer.com/product/${tcgId}` : `https://www.tcgplayer.com/search/all/product?q=${q(ja ? num : `${c.name} ${num}`)}`],
+    ['Cardmarket', `https://www.cardmarket.com/en/Pokemon/Products/Search?searchString=${q(ja ? en : c.name)}`],
+    ['Card Ladder', 'https://app.cardladder.com/'],
+  ];
+  if (ja) L.push(['SNKRDUNK', `https://snkrdunk.com/search?keywords=${q(`${c.name} ${num}`)}`], ['Yuyu-tei', `https://yuyu-tei.jp/sell/poc/s/search?search_word=${q(c.name)}`]);
+  return L;
+}
+const RANGES = [['7D', 7], ['1M', 30], ['3M', 91], ['6M', 182], ['1Y', 365], ['All', 1e5]];
+async function loadPrices(set, c) {
+  const box = $('pxp'); if (!box) return;
+  box.hidden = false; box.innerHTML = '<p class="hint">Loading prices…</p>';
+  const [live, file, fx] = await Promise.all([
+    set.cx ? null : getJSON(`https://api.tcgdex.net/v2/${set.lang || 'en'}/cards/${encodeURIComponent(c.id)}`, 2).then(d => d && d.pricing).catch(() => null),
+    getPriceFile(`data/prices/${set.lang || 'en'}/${set.id}.json`), fxRates()]);
+  if ($('pxp') !== box) return;   // sheet moved on to another card
+  const tp = live && live.tcgplayer || {}, cm = live && live.cardmarket || {};
+  const tv = tp.holofoil || tp.normal || tp['reverse-holofoil'] || Object.values(tp).find(x => x && typeof x === 'object') || {};
+  const U = v => v ? v * fx.now.usd : 0, E = v => v ? v * fx.now.eur : 0;
+  // history: one point per day, TCGplayer market in SGD (Cardmarket trend when TCGplayer has none)
+  const hist = ((file && file.cards && file.cards[c.id] && file.cards[c.id].h) || []).map(([d, t, m]) => {
+    const r = fx.byDay[d] || fx.now; return [d, t ? t * r.usd : m * r.eur, t ? 'TCGplayer' : 'Cardmarket']; }).filter(x => x[1] > 0);
+  const nowV = U(tv.marketPrice) || E(cm.trend) || (hist.length ? hist[hist.length - 1][1] : 0) || (set.cx && c.price ? U(c.price) : 0);
+  const src = U(tv.marketPrice) ? 'TCGplayer market' : E(cm.trend) ? 'Cardmarket trend' : hist.length ? 'Last snapshot' : set.cx ? 'Collectr snapshot' : '';
+  const today = new Date().toISOString().slice(0, 10);
+  if (nowV && (!hist.length || hist[hist.length - 1][0] !== today)) hist.push([today, nowV, 'live']);
+  const row = (k, v, orig) => v ? `<div class="pxr"><span>${k}</span><b>${sgd(v)}</b><small>${orig}</small></div>` : '';
+  const sources = [
+    tv.marketPrice || tv.lowPrice ? `<div class="pxs"><h4>TCGplayer <small>US marketplace · USD</small></h4>${row('Market', U(tv.marketPrice), '$' + (tv.marketPrice || 0).toFixed(2))}${row('Low', U(tv.lowPrice), '$' + (tv.lowPrice || 0).toFixed(2))}${row('Mid', U(tv.midPrice), '$' + (tv.midPrice || 0).toFixed(2))}</div>` : '',
+    cm.trend || cm.avg ? `<div class="pxs"><h4>Cardmarket <small>EU marketplace · EUR</small></h4>${row('Trend', E(cm.trend), '€' + (cm.trend || 0).toFixed(2))}${row('30-day average', E(cm.avg30), '€' + (cm.avg30 || 0).toFixed(2))}${row('7-day average', E(cm.avg7), '€' + (cm.avg7 || 0).toFixed(2))}${row('Lowest listing', E(cm.low), '€' + (cm.low || 0).toFixed(2))}</div>` : '',
+  ].join('');
+  box.innerHTML = `<div class="pxhead"><div><span class="pxlbl">Market value</span><b class="pxnow" id="pxNow">${nowV ? sgd(nowV) : 'No price yet'}</b>
+      <span class="pxchg" id="pxChg"></span></div><span class="pxsrc">${src}${src ? ' · ' : ''}in SGD</span></div>
+    <div class="pxchart" id="pxChart"></div>
+    <div class="pxrange" role="tablist">${RANGES.map(([k]) => `<button role="tab" data-rng="${k}" aria-selected="${k === '1M'}">${k}</button>`).join('')}</div>
+    ${sources ? `<div class="pxsrcs">${sources}</div>` : '<p class="hint">No marketplace prices listed for this card yet.</p>'}
+    <h4 class="pxh">Check other sites</h4>
+    <div class="pxlinks">${priceLinks(set, c, live).map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${n} ↗</a>`).join('')}</div>`;
+  const drawRange = key => {
+    const days = RANGES.find(r => r[0] === key)[1], from = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
+    box.querySelectorAll('[data-rng]').forEach(b => b.setAttribute('aria-selected', b.dataset.rng === key));
+    priceChart($('pxChart'), hist.filter(p => p[0] >= from), hist[0] && hist[0][0]);
+  };
+  box.onclick = e => { const b = e.target.closest('[data-rng]'); if (b) drawRange(b.dataset.rng); };
+  drawRange('1M');
+}
+// Collectr-style line chart: green when up over the range, red when down; drag or hover to read a day
+function priceChart(el, pts, firstDay) {
+  const chg = $('pxChg'), now = $('pxNow');
+  if (pts.length < 2) {
+    el.innerHTML = `<div class="pxempty">Price history started ${firstDay ? new Date(firstDay).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric' }) : 'today'}.<br>A new point is added every day, so the chart fills in over the coming weeks.</div>`;
+    if (chg) chg.textContent = ''; return;
+  }
+  const W = 600, H = 180, vals = pts.map(p => p[1]), lo = Math.min(...vals), hi = Math.max(...vals), pad = (hi - lo) * .12 || hi * .05 || 1;
+  const y = v => H - 8 - (v - (lo - pad)) / ((hi + pad) - (lo - pad)) * (H - 16), x = i => i / (pts.length - 1) * W;
+  const line = pts.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p[1]).toFixed(1)}`).join('');
+  const first = vals[0], last = vals[vals.length - 1], d = last - first, up = d >= 0, col = up ? 'var(--gp)' : '#ff6b6b';
+  const setChg = (v, base) => { const dd = v - base; chg.textContent = `${dd >= 0 ? '+' : '−'}${sgd(Math.abs(dd))} (${base ? (dd / base * 100).toFixed(1) : '0.0'}%)`; chg.className = 'pxchg ' + (dd >= 0 ? 'up' : 'down'); };
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Price chart">
+      <defs><linearGradient id="pxg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".35"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>
+      <path d="${line}L${W},${H}L0,${H}Z" fill="url(#pxg)"/><path d="${line}" fill="none" stroke="${col}" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>
+    <i class="pxdot" style="background:${col}"></i><span class="pxtip"></span>
+    <div class="pxaxis"><span>${new Date(pts[0][0]).toLocaleDateString('en-SG', { day: 'numeric', month: 'short' })}</span><span>${new Date(pts[pts.length - 1][0]).toLocaleDateString('en-SG', { day: 'numeric', month: 'short' })}</span></div>`;
+  now.textContent = sgd(last); setChg(last, first);
+  const dot = el.querySelector('.pxdot'), tip = el.querySelector('.pxtip');
+  const at = i => { const px = x(i) / W * 100, py = y(pts[i][1]) / H * 100; dot.style.cssText += `;left:${px}%;top:${py}%;opacity:1`; tip.style.left = Math.min(85, Math.max(15, px)) + '%'; tip.style.opacity = 1;
+    tip.textContent = new Date(pts[i][0]).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric' }); now.textContent = sgd(pts[i][1]); setChg(pts[i][1], first); };
+  const move = e => { const r = el.getBoundingClientRect(), cx = (e.touches ? e.touches[0].clientX : e.clientX) - r.left; at(Math.round(Math.min(1, Math.max(0, cx / r.width)) * (pts.length - 1))); };
+  const reset = () => { dot.style.opacity = 0; tip.style.opacity = 0; now.textContent = sgd(last); setChg(last, first); };
+  el.onpointermove = move; el.onpointerdown = move; el.onpointerleave = reset; el.onpointerup = e => { if (e.pointerType !== 'mouse') reset(); };
+}
 function openCard(skey, cid) {
   const set = S.tracked.find(s => sk(s) === skey); const c = (cardsCache[skey] || []).find(x => String(x.id) === String(cid));
   if (!set || !c) return;
+  let src = c.img || c.imgL || imgFallback(set, c);   // start with the picture already on screen; swap in the large one once it loads
   const draw = () => {
     const q = qty(set, c), w = S.want[ck(set, c)];
     const all = cardsCache[skey] || [], total = all.filter(x => x.v !== 'foil').length;
     const facts = [['Set', set.name + (set.en ? ` (${set.en})` : '')], ['Number', c.n + (total ? ' / ' + total : '')], ['Rarity', c.r || 'Not listed'],
       ['Version', c.v === 'foil' || c.v === 'foilonly' ? 'Cold foil' : (set.game === 'lc' ? 'Regular' : '')], ['Market price', c.price ? money(c.price) : 'No price yet'],
       ['Your value', q && c.price ? money(q * c.price) : '']].filter(f => f[1]);
-    $('sheetIn').innerHTML = `<div class="detail">${safeUrl(c.imgL || c.img) ? `<img src="${esc(c.imgL || c.img)}" alt="${esc(c.name)}">` : '<div class="noimg">No picture yet</div>'}
+    $('dmain').innerHTML = `<div class="detail">${safeUrl(src) ? `<img src="${esc(src)}" alt="${esc(c.name)}" data-fb="${esc(imgFallback(set, c))}" data-nm="${esc(c.name)}" onerror="window.cardImgErr(this)">` : '<div class="noimg">No picture yet</div>'}
       <div><h2 style="margin:0 0 10px">${esc(c.name)}</h2>
       <dl class="facts">${facts.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
       <button data-col class="${q ? '' : 'pri'}" style="width:100%;margin-top:12px">${q ? 'In your collection. Remove it' : 'Add to your collection'}</button>
@@ -701,7 +830,20 @@ function openCard(skey, cid) {
       <button data-wish style="width:100%">${w ? 'Remove from wishlist' : 'Add to wishlist'}</button>
       <button data-close style="width:100%;margin-top:8px">Done</button></div></div>`;
   };
-  draw(); $('sheet').classList.add('on');
+  const from = document.querySelector(`#view .c[data-sk="${CSS.escape(skey)}"][data-card="${CSS.escape(String(cid))}"] .im img`);
+  const show = () => {
+    $('sheetIn').innerHTML = '<div id="dmain"></div><section id="pxp" class="pxp" hidden></section>';
+    draw(); $('sheet').classList.remove('off', 'vt'); $('sheet').classList.add('on');
+    if (set.game === 'pk' && isHighEnd(set, c)) loadPrices(set, c);
+  };
+  if (c.imgL && c.imgL !== src && safeUrl(c.imgL)) { const big = new Image(); big.onload = () => { src = c.imgL; const el = $('sheetIn').querySelector('.detail>img'); if (el && $('sheet')._card && $('sheet')._card[1] === String(cid)) el.src = src; }; big.src = c.imgL; }
+  const ready = el => el && el.decode ? Promise.race([el.decode().catch(() => {}), W(150)]) : null;
+  if (from && document.startViewTransition && !calm()) {
+    from.style.viewTransitionName = 'hero'; document.documentElement.dataset.nav = 'sheet';
+    const vt = document.startViewTransition(async () => { from.style.viewTransitionName = ''; show(); $('sheet').classList.add('vt'); const to = $('sheetIn').querySelector('.detail>img'); if (to) { to.style.viewTransitionName = 'hero'; await ready(to); } });
+    vt.finished.finally(() => { const to = $('sheetIn').querySelector('.detail>img'); if (to) to.style.viewTransitionName = ''; delete document.documentElement.dataset.nav; });
+  } else show();
+  $('sheet')._card = [skey, String(cid)];
   $('sheetIn').onclick = e => {
     const t = e.target.closest('button'); if (!t) return;
     if (t.hasAttribute('data-col')) { const k = ck(set, c); if (S.own[k]) delete S.own[k]; else S.own[k] = 1; save(); draw(); return; }
@@ -710,8 +852,22 @@ function openCard(skey, cid) {
     else if (t.hasAttribute('data-close')) closeSheet();
   };
 }
-function closeSheet() { $('sheet').classList.remove('on'); render(); }
+function closeSheet() {
+  const sh = $('sheet'); if (!sh.classList.contains('on') || sh.classList.contains('off')) return;
+  const [skey, cid] = sh._card || [], img = $('sheetIn').querySelector('.detail>img');
+  const tileImg = () => skey && document.querySelector(`#view .c[data-sk="${CSS.escape(skey)}"][data-card="${CSS.escape(cid)}"] .im img`);
+  if (img && document.startViewTransition && !calm()) {
+    img.style.viewTransitionName = 'hero'; document.documentElement.dataset.nav = 'sheetclose'; sh.classList.add('vt');
+    const vt = document.startViewTransition(async () => { img.style.viewTransitionName = ''; sh.classList.remove('on', 'vt'); await Promise.race([render(), W(250)]); const t = tileImg(); if (t) { t.loading = 'eager'; t.style.viewTransitionName = 'hero'; if (t.decode) await Promise.race([t.decode().catch(() => {}), W(150)]); } });
+    vt.finished.finally(() => { const t = tileImg(); if (t) t.style.viewTransitionName = ''; delete document.documentElement.dataset.nav; });
+    return;
+  }
+  if (calm()) { sh.classList.remove('on'); render(); return; }
+  sh.classList.add('off');   // slide down, then re-render underneath
+  setTimeout(() => { sh.classList.remove('on', 'off'); render(); }, 260);
+}
 $('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && $('sheet').classList.contains('on')) closeSheet(); });
 
 /* ---------- offline image caching ---------- */
 async function cacheImages(sets) {
@@ -913,6 +1069,17 @@ function applyTheme() {
 
 applyTheme();
 
+/* ---------- device: phone, tablet (iPad) or desktop ---------- */
+// Each device has its own section in index.html (html[data-device=…]), so a layout change for one never affects the others.
+function deviceOf() {
+  const w = innerWidth, touch = matchMedia('(pointer: coarse)').matches;
+  if (w < 600 || (touch && Math.min(w, innerHeight) < 500)) return 'phone';   // any iPhone, portrait or landscape
+  if (w < 1200 || (touch && w < 1400)) return 'tablet';                       // iPads in both orientations, narrow windows
+  return 'desktop';
+}
+const applyDevice = () => { const d = deviceOf(); if (document.documentElement.dataset.device !== d) document.documentElement.dataset.device = d; };
+applyDevice(); addEventListener('resize', applyDevice);
+
 /* ---------- routing ---------- */
 function render() {
   document.body.classList.remove('bmode');
@@ -923,11 +1090,25 @@ function render() {
   document.body.classList.toggle('loginmode', gate);
   if (gate) { $('view').innerHTML = cloud.waiting() ? '<p class="hint" style="text-align:center;margin-top:30vh">Loading…</p>' : cloud.loginScreen(); startArc(); return; }
   if (ui.page === 'login') ui.page = 'games';
-  ({ games: renderGames, game: renderGame, set: renderSet, missing: () => renderList('missing'), want: () => renderList('want'), settings: renderSettings })[ui.page]();
+  return ({ games: renderGames, game: renderGame, set: renderSet, missing: () => renderList('missing'), want: () => renderList('want'), settings: renderSettings })[ui.page]();
 }
 
+/* ---------- motion: iOS-style screen changes ---------- */
+// swap(update, dir): run update() inside a View Transition. dir: 'fwd' (push), 'back' (pop), 'fade' (tab switch), 'soft' (same screen, new content).
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const DEPTH = { games: 0, game: 1, set: 2 };
+const dirTo = page => (DEPTH[page] ?? 0) > (DEPTH[ui.page] ?? 0) ? 'fwd' : (DEPTH[page] ?? 0) < (DEPTH[ui.page] ?? 0) && DEPTH[page] != null && DEPTH[ui.page] != null ? 'back' : 'fade';
+function swap(update, dir = 'fade') {
+  if (!document.startViewTransition || calm() || document.visibilityState !== 'visible') { update(); return; }
+  const root = document.documentElement; root.dataset.nav = dir;
+  // wait for the new screen, but never freeze the tap for long if it is loading from the network
+  const vt = document.startViewTransition(() => Promise.race([Promise.resolve().then(update).catch(() => {}), W(300)]));
+  vt.finished.finally(() => { if (root.dataset.nav === dir) delete root.dataset.nav; });
+}
+const goPage = (page, extra) => { const dir = dirTo(page); swap(() => { if (extra) extra(); ui.page = page; scrollTo(0, 0); return render(); }, dir); };
+
 /* ---------- events ---------- */
-$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; closeMenu(); ui.page = b.dataset.p; ui.q = ''; render(); scrollTo(0, 0); });
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; closeMenu(); if (b.dataset.p === ui.page && !ui.q) return; swap(() => { ui.page = b.dataset.p; ui.q = ''; scrollTo(0, 0); return render(); }, 'fade'); });
 
 $('hdrOut').addEventListener('click', () => cloud.act('signOut'));
 const closeMenu = () => document.body.classList.remove('menuopen');
@@ -938,11 +1119,11 @@ $('collapse').addEventListener('click', () => { S.settings.sideCollapsed = !side
 document.body.classList.toggle('collapsed', sideCollapsed());
 $('view').addEventListener('click', async e => {
   const t = e.target;
-  const gm = t.closest('[data-game]'); if (gm) { ui.game = gm.dataset.game; ui.page = 'game'; ui.setQ = ''; ui.series = null; render(); scrollTo(0, 0); return; }
-  const se = t.closest('[data-series]'); if (se) { ui.series = se.dataset.series || null; renderGame(); scrollTo(0, 0); return; }
-  const kd = t.closest('[data-kind]'); if (kd) { ui.kind = kd.dataset.kind; renderGame(); return; }
+  const gm = t.closest('[data-game]'); if (gm) { goPage('game', () => { ui.game = gm.dataset.game; ui.setQ = ''; ui.series = null; }); return; }
+  const se = t.closest('[data-series]'); if (se) { const to = se.dataset.series || null; swap(() => { ui.series = to; scrollTo(0, 0); return renderGame(); }, to ? 'fwd' : 'back'); return; }
+  const kd = t.closest('[data-kind]'); if (kd) { if (ui.kind === kd.dataset.kind) return; swap(() => { ui.kind = kd.dataset.kind; return renderGame(); }, 'soft'); return; }
   const sl = t.closest('[data-setlang]'); if (sl) { const [gk, l] = sl.dataset.setlang.split(':'); S.settings.langs = Object.assign({}, S.settings.langs, { [gk]: l }); save(); renderSettings(); toast(`${GAMES[gk].name}: ${LBL[l]} cards`); return; }
-  const pg = t.closest('[data-p-go]'); if (pg) { ui.page = pg.dataset.pGo; render(); scrollTo(0, 0); return; }
+  const pg = t.closest('[data-p-go]'); if (pg) { goPage(pg.dataset.pGo); return; }
   const th = t.closest('[data-theme-set]'); if (th) { S.settings.theme = th.dataset.themeSet; save(); applyTheme(); renderSettings(); return; }
   const fl = t.closest('[data-flip]'); if (fl) { flipBook(+fl.dataset.flip); return; }
   if (t.id === 'pmore') { const d = $('pdrop'); d.hidden = !d.hidden; t.setAttribute('aria-expanded', !d.hidden); return; }
@@ -950,9 +1131,9 @@ $('view').addEventListener('click', async e => {
   const pk2 = t.closest('[data-pockets]'); if (pk2) { S.settings.pockets = +pk2.dataset.pockets; save(); ui._fitScroll = true; renderSet(); return; }
   const so = t.closest('[data-sort]'); if (so) { ui.sort = so.dataset.sort; renderSet(); return; }
   const fi = t.closest('[data-filt]'); if (fi) { ui.filter = fi.dataset.filt; renderSet(); return; }
-  const vw = t.closest('[data-view]'); if (vw) { S.settings.view = vw.dataset.view; save(); ui._fitScroll = vw.dataset.view === 'binder'; renderSet(); return; }
-  const lg = t.closest('[data-lang]'); if (lg) { ui.lang = lg.dataset.lang; ui.setQ = ''; render(); return; }
-  const go = t.closest('[data-go]'); if (go) { ui.page = go.dataset.go; render(); scrollTo(0, 0); return; }
+  const vw = t.closest('[data-view]'); if (vw) { if (VIEW() === vw.dataset.view) return; swap(() => { S.settings.view = vw.dataset.view; save(); ui._fitScroll = vw.dataset.view === 'binder'; return renderSet(); }, 'soft'); return; }
+  const lg = t.closest('[data-lang]'); if (lg) { if (ui.lang === lg.dataset.lang) return; swap(() => { ui.lang = lg.dataset.lang; ui.setQ = ''; return render(); }, 'soft'); return; }
+  const go = t.closest('[data-go]'); if (go) { goPage(go.dataset.go); return; }
   const sr = t.closest('[data-set]');
   if (sr) {
     const gk = ui.game, lang = ui.lang, s = setsCache[gk + ':' + lang].find(x => String(x.id) === sr.dataset.set);
@@ -960,7 +1141,7 @@ $('view').addEventListener('click', async e => {
     let tr = S.tracked.find(x => sk(x) === key);
     if (!tr) { tr = Object.assign({ game: gk, lang }, s); S.tracked.push(tr); save(); }
     else Object.assign(tr, { en: s.en, icon: s.icon, logo: s.logo, group: s.group, thumbs: s.thumbs });
-    ui.set = key; ui.page = 'set'; ui.q = ''; ui.filter = 'all'; ui.rarity = ''; render(); scrollTo(0, 0); return;
+    goPage('set', () => { ui.set = key; ui.q = ''; ui.filter = 'all'; ui.rarity = ''; }); return;
   }
   const tile = t.closest('.c');
   if (tile) {
@@ -969,7 +1150,7 @@ $('view').addEventListener('click', async e => {
     if (t.closest('[data-toggle]')) {
       const c = cardsCache[skey].find(x => String(x.id) === tile.dataset.card), k = ck(set, c);
       if (S.own[k]) delete S.own[k]; else S.own[k] = 1; save();
-      tile.classList.toggle('own', !!S.own[k]); 
+      tile.classList.toggle('own', !!S.own[k]); if (S.own[k]) { tile.classList.remove('pop'); void tile.offsetWidth; tile.classList.add('pop'); }
       const qb = tile.querySelector('.q'); if (qb) qb.remove();
       if (ui.page === 'set' && VIEW() === 'binder' && (S.settings.gaps === false || ui.filter !== 'all')) { renderSet(); return; }
       if (ui.page === 'set') { updateSetStats(set); if ((ui.filter === 'missing' && S.own[k]) || (ui.filter === 'owned' && !S.own[k])) { tile.classList.add('gone'); setTimeout(() => { tile.remove(); if (!document.querySelector('#view .grid .c, #view .ctr.c')) renderSet(); }, 260); } }
@@ -997,7 +1178,7 @@ $('view').addEventListener('click', async e => {
   if (t.id === 'offline' && set) { t.disabled = true; t.textContent = 'Saving…'; await cacheImages([set]); t.textContent = 'Saved ✓'; }
   if (['gSign', 'signUp', 'reset', 'signOut'].includes(t.id)) { cloud.act(t.id); return; }
   if (t.id === 'showEmail') { const f = $('emailForm'); f.hidden = false; t.hidden = true; $('em').focus(); return; }
-  if (t.id === 'guest') { S.settings.guest = true; save(); ui.page = 'games'; render(); return; }
+  if (t.id === 'guest') { swap(() => { S.settings.guest = true; save(); ui.page = 'games'; return render(); }, 'fade'); return; }
   if (t.id === 'exp') exportData();
   if (t.id === 'imp') $('file').click();
   if (t.id === 'offAll') { t.disabled = true; await cacheImages(collected()); t.disabled = false; }

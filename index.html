@@ -548,7 +548,7 @@ body.bmode .pprog{margin-top:4px}
 body.bmode .ptools{margin-top:6px}
 body.bmode .bopts{margin:4px 0 8px}
 body.bmode .bpos2{margin:6px 0 0}
-body.bmode{overflow:hidden}
+body.bmode:not(.bscroll){overflow:hidden}
 
 /* series tiles: compact so the whole series index fits on one screen */
 .stiles{grid-template-columns:repeat(auto-fill,minmax(min(100%,168px),1fr));gap:12px;margin-top:14px}
@@ -625,6 +625,207 @@ body.bmode{overflow:hidden}
 .pdrop .danger{color:#ff8a80}
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){.binder{transition:none}}
+
+
+
+
+/* ================= card details: prices (AR and above) ================= */
+.pxp{margin-top:18px;padding-top:16px;border-top:1px solid var(--gline)}
+.pxhead{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.pxlbl{display:block;font-size:13px;color:var(--mut)}
+.pxnow{display:block;font:700 34px/1.1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.pxchg{font-weight:600;font-size:14px;font-variant-numeric:tabular-nums}.pxchg.up{color:var(--gp)}.pxchg.down{color:#ff6b6b}
+.pxsrc{font-size:12px;color:var(--mut)}
+.pxchart{position:relative;height:180px;margin:12px 0 4px;touch-action:pan-y;cursor:crosshair}
+.pxchart svg{display:block;width:100%;height:100%;overflow:visible}
+.pxdot{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;box-shadow:0 0 0 3px var(--page);opacity:0;pointer-events:none;transition:opacity .15s}
+.pxtip{position:absolute;top:-6px;transform:translate(-50%,-100%);font-size:12px;font-weight:600;color:var(--mut);opacity:0;pointer-events:none;white-space:nowrap}
+.pxaxis{position:absolute;left:0;right:0;bottom:-20px;display:flex;justify-content:space-between;font-size:11px;color:var(--mut)}
+.pxempty{height:100%;display:flex;align-items:center;justify-content:center;text-align:center;font-size:14px;color:var(--mut);border:1px dashed var(--gline);border-radius:12px;padding:0 16px;line-height:1.5}
+.pxrange{display:flex;gap:4px;margin:26px 0 14px;padding:3px;border-radius:12px;background:var(--glass);border:1px solid var(--gline)}
+.pxrange button{flex:1;min-height:34px;padding:0;border:0;border-radius:9px;background:none;color:var(--mut);font-size:13px;font-weight:700}
+.pxrange button[aria-selected=true]{background:linear-gradient(180deg,#fff,#e1e8ff);color:#0d1426}
+.pxsrcs{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.pxs{padding:12px 14px;border-radius:12px;background:var(--glass);border:1px solid var(--gline)}
+.pxs h4,.pxh{margin:0 0 8px;font-size:15px}.pxs h4 small{font-weight:500;color:var(--mut);font-size:12px}
+.pxr{display:grid;grid-template-columns:1fr auto;column-gap:10px;padding:5px 0;border-top:1px solid var(--gline)}
+.pxr span{color:var(--mut);font-size:14px}.pxr b{font-variant-numeric:tabular-nums}.pxr small{grid-column:2;text-align:right;color:var(--mut);font-size:11px}
+.pxh{margin-top:18px}
+.pxlinks{display:flex;flex-wrap:wrap;gap:8px}
+.pxlinks a{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:999px;background:var(--glass);border:1px solid var(--gline);color:var(--ink);font-weight:600;font-size:14px;text-decoration:none}
+@media(hover:hover){.pxlinks a:hover{background:var(--glass2)}}
+
+/* ######################################################################
+   DEVICE LAYOUTS
+   app.js tags <html> with data-device="phone" | "tablet" | "desktop".
+   Each block below only touches its own device, so changing one never moves another.
+   Everything above this line is the shared base (desktop is the base layout).
+   ###################################################################### */
+
+/* ======================= PHONE (iPhone, portrait and landscape) ======================= */
+/* bottom tab bar instead of the side rail */
+html[data-device=phone] body{padding-left:0!important;padding-bottom:calc(70px + env(safe-area-inset-bottom))}
+html[data-device=phone] .wrap{padding:12px 12px 24px}
+html[data-device=phone] .side{top:auto;right:0;width:auto!important;flex-direction:row;align-items:stretch;gap:0;padding:5px 6px calc(5px + env(safe-area-inset-bottom))!important;border-width:1px 0 0 0!important}
+html[data-device=phone] .side .sbrand,html[data-device=phone] .side .sfoot{display:none!important}
+html[data-device=phone] .side nav{flex:1;flex-direction:row;justify-content:space-around;gap:2px}
+html[data-device=phone] .side nav button{flex:1;flex-direction:column;justify-content:center;gap:3px;min-height:54px;border-radius:12px;background:none!important;color:var(--mut)}
+html[data-device=phone] .side nav button svg{width:22px;height:22px;padding:4px 16px;box-sizing:content-box;border-radius:999px;transition:background-color .25s ease}
+html[data-device=phone] .side nav button span{position:static;display:block!important;opacity:1!important;transform:none!important;padding:0;background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;font-size:11px;font-weight:600;color:inherit;white-space:nowrap}
+html[data-device=phone] .side nav button[aria-current=true]{color:var(--ink)}
+html[data-device=phone] .side nav button[aria-current=true] svg{background:var(--glass2)}
+html[data-device=phone] .sheet{z-index:40}
+html[data-device=phone] .toast{bottom:calc(82px + env(safe-area-inset-bottom))}
+html[data-device=phone] body.loginmode{padding-bottom:0}
+
+/* home */
+html[data-device=phone] .tlang span{white-space:nowrap}
+
+/* set page: compact header so cards start near the top */
+html[data-device=phone] .phead{flex-wrap:nowrap;gap:12px;margin:6px 0 10px}
+html[data-device=phone] .phead .slogo{width:92px;height:44px}html[data-device=phone] .phead .sico{width:48px;height:48px}
+html[data-device=phone] .ptitle h2{font-size:24px}html[data-device=phone] .ptitle .sen{font-size:12px}
+html[data-device=phone] .pstats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:0 0 10px}
+html[data-device=phone] .pstats span{font-size:11px}html[data-device=phone] .pstats b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html[data-device=phone] .pstats b small{display:block;margin:0}
+html[data-device=phone] .ptools{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:10px}
+html[data-device=phone] .ptools input{grid-column:1/-1}
+html[data-device=phone] .ptools select{order:1;width:100%}
+html[data-device=phone] .ptools .vsw{order:2;margin:0;width:auto}
+html[data-device=phone] .ptools .seg3{order:3;grid-column:1/-1;display:flex}html[data-device=phone] .ptools .seg3 .pill{flex:1;padding:0 6px}
+/* rarity chips: one swipeable row instead of four wrapped rows */
+html[data-device=phone] .rchips{flex-wrap:nowrap;overflow-x:auto;margin:10px -12px 2px;padding:0 12px 2px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+html[data-device=phone] .rchips::-webkit-scrollbar{display:none}
+html[data-device=phone] .rchip{flex:none;min-height:34px;white-space:nowrap}
+/* card grid: three across, smaller labels */
+html[data-device=phone] .grid.big{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 8px}
+html[data-device=phone] .grid.big .nm{font-size:12px}html[data-device=phone] .grid.big .meta .sub span:last-child{font-size:12px}html[data-device=phone] .grid.big .meta .sub span:first-child{font-size:11px}
+html[data-device=phone] .grid.big .meta{padding-top:6px;column-gap:4px}
+html[data-device=phone] .c .more{width:26px;height:26px;top:5px;right:5px;font-size:14px}
+html[data-device=phone] .grid.big .tick{width:22px;height:22px;top:5px;left:5px;font-size:13px}
+
+/* missing / wishlist: set name above its summary, never overlapping */
+html[data-device=phone] .sec{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;align-items:center}
+html[data-device=phone] .sec .sico{grid-row:1/3}html[data-device=phone] .sec h3{font-size:19px;line-height:1.15}html[data-device=phone] .sec .hint{margin:0;font-size:12px}
+
+/* settings: game name above its language switch */
+html[data-device=phone] .lrow2{flex-direction:column;align-items:stretch;gap:8px}
+html[data-device=phone] .lrow2 .lang{align-self:stretch}
+
+/* card details sheet: full width, picture not too tall */
+html[data-device=phone] .sheet .in{max-height:88vh;padding:14px 14px calc(14px + env(safe-area-inset-bottom))}
+html[data-device=phone] .detail>img{max-height:46vh;width:auto;max-width:100%}
+html[data-device=phone] .sheet .in{background:var(--page)!important}
+html[data-device=phone] .pxchart{height:150px}
+html[data-device=phone] .pxlinks a{min-height:38px;padding:0 12px;font-size:13px}
+
+/* binder: slimmer cover and spine, page arrows under the binder */
+html[data-device=phone] .bwrap{display:grid;grid-template-columns:1fr 1fr;gap:8px;justify-items:center}
+html[data-device=phone] .bwrap .book2{grid-column:1/-1;grid-row:1}
+html[data-device=phone] .bwrap .bside{grid-row:2;width:100%;height:44px;font-size:26px}
+html[data-device=phone] .book2{padding:8px!important;border-radius:14px}
+html[data-device=phone] .book2::before{inset:4px;border-radius:10px}
+html[data-device=phone] .bspine{width:28px;margin:-8px 0}
+html[data-device=phone] .book2:not(.two) .bspine{margin-right:4px}
+html[data-device=phone] .bspine .plate{width:9px}
+html[data-device=phone] .bspine b{width:30px;height:12px;border-width:3px}
+html[data-device=phone] .bpage2{padding:6px;gap:5px}
+html[data-device=phone] .bslot .more{width:20px;height:20px;top:3px;right:3px;font-size:11px;opacity:.75}
+html[data-device=phone] .bopts{gap:8px}html[data-device=phone] .ptabs{overflow-x:auto;scrollbar-width:none}
+
+/* ======================= TABLET (iPad, portrait and landscape) ======================= */
+/* more cards per row: 4 in portrait, 6 in landscape */
+html[data-device=tablet] .grid.big{grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:20px 14px}
+/* finger-sized controls */
+html[data-device=tablet] .rchip{min-height:36px;padding:0 12px;font-size:13px}
+html[data-device=tablet] .seg3 .pill,html[data-device=tablet] .vsw button{min-height:40px}
+html[data-device=tablet] .c .more,html[data-device=tablet] .bslot .more{opacity:.9}
+/* binder: hide the money stats and shrink the logo so the pages get the height */
+html[data-device=tablet] body.bmode .pstats{display:none}
+html[data-device=tablet] body.bmode .phead{margin:4px 0 8px}html[data-device=tablet] body.bmode .phead .slogo{width:130px;height:54px}
+html[data-device=tablet] body.bmode .ptitle h2{font-size:28px}
+/* card details: solid panel so the grid doesn't show through */
+html[data-device=tablet] .sheet .in{background:var(--page)!important}
+
+/* ======================= DESKTOP ======================= */
+/* the shared base above is the desktop layout; add desktop-only tweaks here */
+/* card details: solid panel so prices stay readable over the card grid */
+html[data-device=desktop] .sheet .in{background:var(--page)!important}
+
+/* ================= motion: smooth, iOS-style ================= */
+:root{--spring:cubic-bezier(.32,.72,0,1);--out:cubic-bezier(.22,1,.36,1)}
+/* screens: only the main view moves; sidebar, header and tab bar stay put */
+#view{view-transition-name:page}
+::view-transition-old(root),::view-transition-new(root){animation:none}
+::view-transition-group(page){animation-duration:.42s;animation-timing-function:var(--spring)}
+::view-transition-old(page),::view-transition-new(page){animation-duration:.42s;animation-timing-function:var(--spring);mix-blend-mode:normal}
+html[data-nav=fwd]::view-transition-old(page){animation-name:vt-out-l}
+html[data-nav=fwd]::view-transition-new(page){animation-name:vt-in-r}
+html[data-nav=back]::view-transition-old(page){animation-name:vt-out-r}
+html[data-nav=back]::view-transition-new(page){animation-name:vt-in-l}
+html[data-nav=fade]::view-transition-old(page){animation:vt-fade-out .2s ease-out both}
+html[data-nav=fade]::view-transition-new(page){animation:vt-rise .34s var(--out) both}
+html[data-nav=soft]::view-transition-old(page){animation:vt-fade-out .16s ease-out both}
+html[data-nav=soft]::view-transition-new(page){animation:vt-fade-in .26s ease-out both}
+@keyframes vt-in-r{from{transform:translateX(min(26%,90px));opacity:0}}
+@keyframes vt-out-l{to{transform:translateX(max(-10%,-36px));opacity:0}}
+@keyframes vt-in-l{from{transform:translateX(max(-10%,-36px));opacity:0}}
+@keyframes vt-out-r{to{transform:translateX(min(26%,90px));opacity:0}}
+@keyframes vt-fade-out{to{opacity:0}}
+@keyframes vt-fade-in{from{opacity:0}}
+@keyframes vt-rise{from{opacity:0;transform:translateY(10px) scale(.995)}}
+/* card art zooms into the details sheet and back */
+::view-transition-group(hero){animation-duration:.46s;animation-timing-function:var(--spring);z-index:30}
+::view-transition-old(hero),::view-transition-new(hero){animation-duration:.46s;height:100%;object-fit:cover}
+html[data-nav=sheet]::view-transition-old(page),html[data-nav=sheet]::view-transition-new(page),
+html[data-nav=sheetclose]::view-transition-old(page),html[data-nav=sheetclose]::view-transition-new(page){animation:none}
+.sheet{view-transition-name:sheet}
+html[data-nav=sheet]::view-transition-new(sheet){animation:vt-fade-in .3s ease-out both}
+html[data-nav=sheetclose]::view-transition-old(sheet){animation:vt-fade-out .24s ease-in both}
+
+/* details sheet without view transitions: rise in, sink out */
+.sheet.on{animation:sh-bg .3s ease-out both}
+.sheet.on .in{animation:sh-up .46s var(--spring) both}
+.sheet.vt,.sheet.vt .in{animation:none}
+.sheet.off{animation:sh-bg .26s ease-in reverse both}
+.sheet.off .in{animation:sh-down .26s cubic-bezier(.4,0,1,1) both}
+@keyframes sh-bg{from{background-color:transparent}}
+@keyframes sh-up{from{transform:translateY(100%)}}
+@keyframes sh-down{to{transform:translateY(100%)}}
+@media(min-width:700px){@keyframes sh-up{from{transform:translateY(24px) scale(.96);opacity:0}}@keyframes sh-down{to{transform:translateY(16px) scale(.97);opacity:0}}}
+
+/* toast floats up instead of popping */
+.toast{display:block;opacity:0;visibility:hidden;transform:translate(-50%,14px) scale(.96);border-radius:12px;box-shadow:0 10px 30px -10px #0008;
+  transition:opacity .22s ease,transform .38s var(--spring),visibility 0s .38s}
+.toast.on{opacity:1;visibility:visible;transform:translate(-50%,0);transition:opacity .22s ease,transform .38s var(--spring),visibility 0s}
+
+/* taps: press down quickly, spring back */
+button,.c,.stile,.srow2,.pick,.tcg,.binder{-webkit-user-select:none;user-select:none}
+button{transition:scale .4s var(--out),background-color .2s ease,color .2s ease,border-color .2s ease,opacity .2s ease}
+button:active:not(:disabled){scale:.96;transition-duration:.08s}
+.c .im:active,.c .meta:active{scale:.97}
+.stile,.srow2,.pick,.binder,.tcg{transition:transform .35s var(--out),background-color .2s ease,box-shadow .3s ease,border-color .2s ease,scale .4s var(--out)}
+.stile:active,.srow2:active,.pick:active,.binder:active,.tcg:active{scale:.975;transition-duration:.1s}
+
+/* collecting a card: colour fades in, tick pops */
+.c img{transition:opacity .3s ease,filter .35s ease}
+.c.pop .tick{animation:tick-pop .42s var(--out)}
+@keyframes tick-pop{0%{scale:.3;opacity:0}60%{scale:1.15;opacity:1}100%{scale:1}}
+.c.gone{transition:opacity .26s ease,transform .3s var(--spring)!important}
+
+/* toggles and segmented controls glide */
+.tgl span::after{transition:transform .32s var(--spring)}
+.tgl span{transition:background .25s ease}
+.side{transition:width .3s var(--spring),transform .42s var(--spring)}
+.menuopen .scrim{animation:vt-fade-in .3s ease-out}
+
+/* respect Reduce Motion */
+@media(prefers-reduced-motion:reduce){
+  ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}
+  .sheet.on,.sheet.on .in,.sheet.off,.sheet.off .in,.c.pop .tick,.menuopen .scrim{animation:none}
+  button,.stile,.srow2,.pick,.binder,.tcg,.toast,.c img{transition:none}
+  button:active,.stile:active,.srow2:active,.pick:active,.binder:active,.tcg:active,.c .im:active,.c .meta:active{scale:none}
+}
 </style></head><body>
 <div class="wrap">
   <div class="top"><span class="brand"><img src="icon.svg" alt="" width="34" height="34"><h1 id="title">TCG Hub</h1></span><button id="menuBtn" class="menubtn" aria-label="Open menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div>
@@ -654,5 +855,5 @@ body.bmode{overflow:hidden}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=34"></script>
-<script src="app.js?v=92"></script>
+<script src="app.js?v=99"></script>
 </body></html>

@@ -1,0 +1,27 @@
+# Once a day: save today's prices for AR-and-above Pokémon cards (free sources: TCGdex + Frankfurter FX).
+# The app reads data/prices/ to draw each card's price chart.
+name: Daily price snapshot
+on:
+  schedule:
+    - cron: '30 13 * * *'   # 13:30 UTC, after TCGdex's daily price update
+  workflow_dispatch: {}      # also runnable by hand from the Actions tab
+permissions:
+  contents: write
+concurrency:
+  group: prices
+  cancel-in-progress: false
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node scripts/price-snapshot.mjs
+      - name: Save the new prices
+        run: |
+          git config user.name "price-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/prices
+          git diff --cached --quiet || { git commit -m "Price snapshot $(date -u +%F)" && git push; }
