@@ -359,17 +359,17 @@ window.tcgWordHtml = id => { const n = WORD[id] || id; const short = n.replace(/
 window.tcgLogoErr = img => { const id = img.dataset.k; const cx = cxLogo(id);
   if (cx && img.src !== cx) { img.src = cx; img.parentNode.classList.add('wbg'); return; } img.parentNode.outerHTML = window.tcgWordHtml(id); };
 const JSYM = {};
-window.tcgSymHtml = id => { const s = JSYM[id]; return `<span class="sico jsym"><img src="https://s3.limitlesstcg.com/sets/jp/${esc(id)}.png" alt="" loading="lazy" onerror="this.parentNode.outerHTML=window.tcgThumbHtml(this.dataset.k)" data-k="${esc(id)}"></span>`; };
+window.tcgSymHtml = id => { const s = JSYM[id]; return `<span class="sico jsym"><img src="https://s3.limitlesstcg.com/sets/jp/${esc(id)}.png" alt="" loading="lazy" decoding="async" onerror="this.parentNode.outerHTML=window.tcgThumbHtml(this.dataset.k)" data-k="${esc(id)}"></span>`; };
 function setIcon(gk, s) {
   if (gk === 'pk' && (s.lang === 'ja' || s.thumbs)) {
     WORD[s.id] = s.name; const u = jpLogo(s) || cxLogo(s.id);
     if (!u) return window.tcgWordHtml(s.id);
-    return `<span class="slogo${u === cxLogo(s.id) ? ' wbg' : ''}"><img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-k="${esc(s.id)}" onerror="window.tcgLogoErr(this)"></span>`;
+    return `<span class="slogo${u === cxLogo(s.id) ? ' wbg' : ''}"><img src="${esc(u)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-k="${esc(s.id)}" onerror="window.tcgLogoErr(this)"></span>`;
   }
   // Japanese Pokémon sets: the set symbol from Limitless TCG, else a card thumbnail, else the code
   if (gk === 'pk' && (s.lang === 'ja' || s.thumbs)) {
     if (s.thumbs) THUMBSRC[s.id] = s;
-    return `<span class="sico jsym"><img src="https://s3.limitlesstcg.com/sets/jp/${esc(s.id)}.png" alt="" loading="lazy" onerror="this.parentNode.outerHTML=window.tcgThumbHtml(this.dataset.k)" data-k="${esc(s.id)}"></span>`;
+    return `<span class="sico jsym"><img src="https://s3.limitlesstcg.com/sets/jp/${esc(s.id)}.png" alt="" loading="lazy" decoding="async" onerror="this.parentNode.outerHTML=window.tcgThumbHtml(this.dataset.k)" data-k="${esc(s.id)}"></span>`;
   }
   if (s.thumbs && s.thumbs.length) { THUMBSRC[s.id] = s; return thumbIcon(s); }
   return otherIcon(gk, s);
@@ -380,11 +380,11 @@ function thumbIcon(s) {
     const known = THUMB[s.id];
     if (known === '') return `<span class="sico txt g-${gk}b">${esc(String(s.code || '?').slice(0, 5))}</span>`;
     const list = known ? [known] : s.thumbs;
-    return `<span class="sico thumb"><img src="${esc(list[0])}" alt="" loading="lazy" data-id="${esc(s.id)}" data-code="${esc(String(s.code || '').slice(0, 5))}" data-c="${esc(JSON.stringify(list.slice(1)))}" onload="tcgThumbOk(this)" onerror="tcgThumbNext(this)"></span>`;
+    return `<span class="sico thumb"><img src="${esc(list[0])}" alt="" loading="lazy" decoding="async" data-id="${esc(s.id)}" data-code="${esc(String(s.code || '').slice(0, 5))}" data-c="${esc(JSON.stringify(list.slice(1)))}" onload="tcgThumbOk(this)" onerror="tcgThumbNext(this)"></span>`;
   }
 }
 function otherIcon(gk, s) {
-  if (safeUrl(s.logo)) return `<span class="slogo"><img src="${esc(s.logo)}" alt="" loading="lazy" onerror="this.parentNode.outerHTML='<span class=&quot;sico txt g-${gk}b&quot;>${esc(String(s.code || '').slice(0, 5))}</span>'"></span>`;
+  if (safeUrl(s.logo)) return `<span class="slogo"><img src="${esc(s.logo)}" alt="" loading="lazy" decoding="async" onerror="this.parentNode.outerHTML='<span class=&quot;sico txt g-${gk}b&quot;>${esc(String(s.code || '').slice(0, 5))}</span>'"></span>`;
   if (safeUrl(s.icon)) return `<span class="sico"><img src="${esc(s.icon)}" alt="" onerror="this.parentNode.innerHTML='${esc(String(s.code || '').slice(0, 5))}'"></span>`;
   return `<span class="sico txt g-${gk}b">${esc(String(s.code || '?').replace(/^set_.*/, '?').slice(0, 5))}</span>`;
 }
@@ -464,7 +464,7 @@ async function renderGame() {
   let html;
   if (tilesMode) {
     html = `<div class="stiles">${groups.map(gr => { const top = gr.sets[0], owned = gr.sets.filter(s => m[sk({ game: gk, id: s.id, lang })]).length;
-      return `<button class="stile" data-series="${esc(gr.name)}"><span class="stlogo">${top.glogo ? `<img src="${esc(top.glogo)}" alt="" loading="lazy" onerror="this.outerHTML=''">` : setIcon(gk, top)}</span>
+      return `<button class="stile" data-series="${esc(gr.name)}"><span class="stlogo">${top.glogo ? `<img src="${esc(top.glogo)}" alt="" loading="lazy" decoding="async" onerror="this.outerHTML=''">` : setIcon(gk, top)}</span>
         <span class="stname">${esc(gr.name)}</span><span class="stmeta">${gr.sets.length} set${gr.sets.length === 1 ? '' : 's'}${owned ? `, ${owned} started` : ''}</span></button>`; }).join('')}</div>`;
   } else {
     const shown = ui.series ? groups.filter(x => x.name === ui.series) : groups;
@@ -502,7 +502,7 @@ function binderView(set, cards) {
   const shown = pages.slice(start, start + per), last = start + shown.length; bookTotal = pages.length;
   const slot = c => { const qn = qty(set, c), hit = q && (c.n + ' ' + c.name).toLowerCase().includes(q);
     return `<div class="c bslot${qn ? ' own' : ''}${hit ? ' hit' : ''}" data-card="${esc(c.id)}" data-sk="${esc(sk(set))}">
-      <button class="im" data-toggle aria-label="${qn ? 'Owned' : 'Not owned'}: ${esc(c.name)}">${safeUrl(c.img || imgFallback(set, c)) ? `<img src="${esc(c.img || imgFallback(set, c))}" alt="" loading="lazy" data-fb="${esc(c.img ? imgFallback(set, c) : '')}" data-nm="${esc(c.name)}" onerror="window.cardImgErr(this)">` : `<span class="noimg">${esc(c.name)}</span>`}
+      <button class="im" data-toggle aria-label="${qn ? 'Owned' : 'Not owned'}: ${esc(c.name)}">${safeUrl(c.img || imgFallback(set, c)) ? `<img src="${esc(c.img || imgFallback(set, c))}" alt="" loading="lazy" decoding="async" data-fb="${esc(c.img ? imgFallback(set, c) : '')}" data-nm="${esc(c.name)}" onerror="window.cardImgErr(this)">` : `<span class="noimg">${esc(c.name)}</span>`}
       ${qn ? '' : `<span class="slotlbl"><small>Slot</small>#${esc(c.n)}</span>`}</button>${qn > 1 ? `<span class="q">×${qn}</span>` : ''}
       <button class="more" data-info aria-label="Details for ${esc(c.name)}">⋯</button></div>`; };
   const page = pg => `<section class="bpage2">${pg.map(slot).join('')}${Array.from({ length: PER - pg.length }, () => '<div class="bslot empty2" aria-hidden="true"></div>').join('')}</section>`;
@@ -605,7 +605,7 @@ window.cardImgErr = im => { const fb = im.dataset.fb; if (fb && im.src !== fb) {
 function cardTile(set, c, showSet) {
   const q = qty(set, c), w = S.want[ck(set, c)];
   return `<div class="c${q ? ' own' : ''}" style="--g:${GAMES[set.game].color}" data-card="${esc(c.id)}" data-sk="${esc(sk(set))}">
-    <button class="im" data-toggle aria-label="${q ? 'Owned' : 'Not owned'}: ${esc(c.name)}"><span class="pnum">${esc(c.n)}</span>${safeUrl(c.img || imgFallback(set, c)) ? `<img src="${esc(c.img || imgFallback(set, c))}" alt="" loading="lazy" data-fb="${esc(c.img ? imgFallback(set, c) : '')}" data-nm="${esc(c.name)}" onerror="window.cardImgErr(this)">` : `<span class="noimg">${esc(c.name)}</span>`}</button>
+    <button class="im" data-toggle aria-label="${q ? 'Owned' : 'Not owned'}: ${esc(c.name)}"><span class="pnum">${esc(c.n)}</span>${safeUrl(c.img || imgFallback(set, c)) ? `<img src="${esc(c.img || imgFallback(set, c))}" alt="" loading="lazy" decoding="async" data-fb="${esc(c.img ? imgFallback(set, c) : '')}" data-nm="${esc(c.name)}" onerror="window.cardImgErr(this)">` : `<span class="noimg">${esc(c.name)}</span>`}</button>
     <span class="tick" aria-hidden="true">✓</span>${q > 1 ? `<span class="q">×${q}</span>` : ''}${w ? '<span class="w" title="On wishlist">★</span>' : ''}
     <button class="more" data-info aria-label="Details for ${esc(c.name)}">⋯</button>
     <button class="meta" data-info aria-label="Details for ${esc(c.name)}"><span class="nm">${esc(c.name)}</span>${c.v === 'foil' || c.v === 'foilonly' ? '<span class="foil">Cold foil</span>' : ''}<span class="sub"><span>${esc(c.n)}</span><span>${c.price ? money(c.price) : ''}</span></span>
@@ -643,7 +643,7 @@ async function renderSet() {
   const pill = (k, n, cur, attr) => `<button class="pill" ${attr}="${k}" aria-pressed="${cur === k}">${n}</button>`;
   const stat = (k, v, cls) => `<div><span>${k}</span><b${cls ? ` class="${cls}"` : ''}>${v}</b></div>`;
   const table = () => `<div class="ctable"><div class="ctr cth"><span></span><span>#</span><span>Name</span><span>Rarity</span><span>Price</span><span>Owned</span></div>${list.map(c => { const qn = qty(set, c);
-    return `<div class="ctr c${qn ? ' own' : ''}" data-card="${esc(c.id)}" data-sk="${esc(sk(set))}"><button class="im" data-toggle aria-label="${qn ? 'Owned' : 'Not owned'}: ${esc(c.name)}">${safeUrl(c.img || imgFallback(set, c)) ? `<img src="${esc(c.img || imgFallback(set, c))}" alt="" loading="lazy">` : ''}</button>
+    return `<div class="ctr c${qn ? ' own' : ''}" data-card="${esc(c.id)}" data-sk="${esc(sk(set))}"><button class="im" data-toggle aria-label="${qn ? 'Owned' : 'Not owned'}: ${esc(c.name)}">${safeUrl(c.img || imgFallback(set, c)) ? `<img src="${esc(c.img || imgFallback(set, c))}" alt="" loading="lazy" decoding="async">` : ''}</button>
       <span class="tn">${esc(c.n)}</span><button class="meta tname" data-info>${esc(c.name)}${c.v === 'foil' || c.v === 'foilonly' ? ' <span class="foil">Cold foil</span>' : ''}</button><span class="tr">${esc(c.r || '')}</span><span class="tp">${c.price ? money(c.price) : ''}</span>
       <button class="tq" data-toggle aria-label="Toggle owned">${qn ? '✓' + (qn > 1 ? ' ×' + qn : '') : '+'}</button></div>`; }).join('')}</div>`;
   const rchips = rarities.map(r => { const a = cards.filter(c => c.r === r); return `<button class="rchip" data-r="${esc(r)}" aria-pressed="${ui.rarity === r}">${esc(r)} <b>${a.filter(c => qty(set, c)).length}/${a.length}</b></button>`; }).join('');
@@ -733,11 +733,11 @@ async function fxRates() {
   return { byDay: {}, now: live ? { usd: live.rates.SGD / live.rates.USD, eur: live.rates.SGD } : { usd: 1.3, eur: 1.4 } };
 }
 // links that open the card on other price sites
-function priceLinks(set, c, live) {
+function priceLinks(set, c, live, snapP) {
   const ja = set.lang === 'ja', num = c.n + (set.total ? '/' + String(set.total).padStart(String(c.n).length, '0') : '');
   const en = set.en || set.name, q = encodeURIComponent;
   const ebayQ = ja ? `${num} ${set.id} japanese` : `${c.name} ${num}`;
-  const tcgId = live && live.tcgplayer && (Object.values(live.tcgplayer).find(v => v && v.productId) || {}).productId;
+  const tcgId = (live && live.tcgplayer && (Object.values(live.tcgplayer).find(v => v && v.productId) || {}).productId) || snapP;
   const L = [
     ['PriceCharting', `https://www.pricecharting.com/search-products?q=${q(`${ja ? 'japanese ' : ''}${en} ${parseInt(c.n, 10) || c.n}`)}&type=prices`],
     ['eBay sold', `https://www.ebay.com/sch/i.html?_nkw=${q(ebayQ)}&LH_Sold=1&LH_Complete=1`],
@@ -760,13 +760,18 @@ async function loadPrices(set, c) {
   const tp = live && live.tcgplayer || {}, cm = live && live.cardmarket || {};
   const tv = tp.holofoil || tp.normal || tp['reverse-holofoil'] || Object.values(tp).find(x => x && typeof x === 'object') || {};
   const U = v => v ? v * fx.now.usd : 0, E = v => v ? v * fx.now.eur : 0;
-  // history: one point per day, TCGplayer market in SGD (Cardmarket trend when TCGplayer has none)
-  const hist = ((file && file.cards && file.cards[c.id] && file.cards[c.id].h) || []).map(([d, t, m]) => {
-    const r = fx.byDay[d] || fx.now; return [d, t ? t * r.usd : m * r.eur, t ? 'TCGplayer' : 'Cardmarket']; }).filter(x => x[1] > 0);
-  const nowV = U(tv.marketPrice) || E(cm.trend) || (hist.length ? hist[hist.length - 1][1] : 0) || (set.cx && c.price ? U(c.price) : 0);
-  const src = U(tv.marketPrice) ? 'TCGplayer market' : E(cm.trend) ? 'Cardmarket trend' : hist.length ? 'Last snapshot' : set.cx ? 'Collectr snapshot' : '';
+  // history: one point per day in SGD at that day's rate. TCGplayer market is the main line; Cardmarket trend only for cards TCGplayer never lists,
+  // so the chart never jumps between two marketplaces
+  const snap = (file && file.cards && file.cards[c.id]) || {}, raw = snap.h || [];
+  const useT = raw.some(x => x[1] > 0);
+  const hist = raw.map(([d, t, m]) => { const r = fx.byDay[d] || fx.now; return [d, useT ? t * r.usd : m * r.eur]; }).filter(x => x[1] > 0);
+  const lastT = useT ? [...raw].reverse().find(x => x[1] > 0)[1] : 0;   // latest TCGplayer price in USD from the daily snapshot
+  if (!tv.marketPrice && lastT) tv.marketPrice = lastT;                 // Japanese cards: TCGdex rarely has TCGplayer, the snapshot does
+  const nowV = useT ? U(tv.marketPrice) : E(cm.trend) || (hist.length ? hist[hist.length - 1][1] : 0) || (set.cx && c.price ? U(c.price) : 0);
+  const src = useT ? 'TCGplayer market' : E(cm.trend) ? 'Cardmarket trend' : hist.length ? 'Last snapshot' : set.cx ? 'Collectr snapshot' : '';
   const today = new Date().toISOString().slice(0, 10);
-  if (nowV && (!hist.length || hist[hist.length - 1][0] !== today)) hist.push([today, nowV, 'live']);
+  if (nowV && (!hist.length || hist[hist.length - 1][0] !== today)) hist.push([today, nowV]);
+  else if (nowV && hist.length) hist[hist.length - 1][1] = nowV;   // today's point matches the headline
   const row = (k, v, orig) => v ? `<div class="pxr"><span>${k}</span><b>${sgd(v)}</b><small>${orig}</small></div>` : '';
   const sources = [
     tv.marketPrice || tv.lowPrice ? `<div class="pxs"><h4>TCGplayer <small>US marketplace · USD</small></h4>${row('Market', U(tv.marketPrice), '$' + (tv.marketPrice || 0).toFixed(2))}${row('Low', U(tv.lowPrice), '$' + (tv.lowPrice || 0).toFixed(2))}${row('Mid', U(tv.midPrice), '$' + (tv.midPrice || 0).toFixed(2))}</div>` : '',
@@ -778,7 +783,7 @@ async function loadPrices(set, c) {
     <div class="pxrange" role="tablist">${RANGES.map(([k]) => `<button role="tab" data-rng="${k}" aria-selected="${k === '1M'}">${k}</button>`).join('')}</div>
     ${sources ? `<div class="pxsrcs">${sources}</div>` : '<p class="hint">No marketplace prices listed for this card yet.</p>'}
     <h4 class="pxh">Check other sites</h4>
-    <div class="pxlinks">${priceLinks(set, c, live).map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${n} ↗</a>`).join('')}</div>`;
+    <div class="pxlinks">${priceLinks(set, c, live, snap.p).map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${n} ↗</a>`).join('')}</div>`;
   const drawRange = key => {
     const days = RANGES.find(r => r[0] === key)[1], from = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
     box.querySelectorAll('[data-rng]').forEach(b => b.setAttribute('aria-selected', b.dataset.rng === key));
@@ -833,38 +838,86 @@ function openCard(skey, cid) {
   const from = document.querySelector(`#view .c[data-sk="${CSS.escape(skey)}"][data-card="${CSS.escape(String(cid))}"] .im img`);
   const show = () => {
     $('sheetIn').innerHTML = '<div id="dmain"></div><section id="pxp" class="pxp" hidden></section>';
+    const priced = set.game === 'pk' && isHighEnd(set, c);
+    $('sheetIn').classList.toggle('tall', priced);   // full height from the start, so it doesn't grow (and re-centre) when the prices arrive
     draw(); $('sheet').classList.remove('off', 'vt'); $('sheet').classList.add('on');
-    if (set.game === 'pk' && isHighEnd(set, c)) loadPrices(set, c);
+    if (priced) loadPrices(set, c);
   };
   if (c.imgL && c.imgL !== src && safeUrl(c.imgL)) { const big = new Image(); big.onload = () => { src = c.imgL; const el = $('sheetIn').querySelector('.detail>img'); if (el && $('sheet')._card && $('sheet')._card[1] === String(cid)) el.src = src; }; big.src = c.imgL; }
-  const ready = el => el && el.decode ? Promise.race([el.decode().catch(() => {}), W(150)]) : null;
-  if (from && document.startViewTransition && !calm()) {
-    from.style.viewTransitionName = 'hero'; document.documentElement.dataset.nav = 'sheet';
-    const vt = document.startViewTransition(async () => { from.style.viewTransitionName = ''; show(); $('sheet').classList.add('vt'); const to = $('sheetIn').querySelector('.detail>img'); if (to) { to.style.viewTransitionName = 'hero'; await ready(to); } });
-    vt.finished.finally(() => { const to = $('sheetIn').querySelector('.detail>img'); if (to) to.style.viewTransitionName = ''; delete document.documentElement.dataset.nav; });
-  } else show();
-  $('sheet')._card = [skey, String(cid)];
+  if (from && !calm() && from.complete && from.naturalWidth) heroOpen(from, show); else show();
+  $('sheet')._card = [skey, String(cid)]; $('sheet')._dirty = false;
   $('sheetIn').onclick = e => {
     const t = e.target.closest('button'); if (!t) return;
+    if (!t.hasAttribute('data-close') && !t.dataset.rng) $('sheet')._dirty = true;   // the grid underneath needs redrawing on close
     if (t.hasAttribute('data-col')) { const k = ck(set, c); if (S.own[k]) delete S.own[k]; else S.own[k] = 1; save(); draw(); return; }
     if (t.dataset.d) { const k = ck(set, c), n = Math.max(0, (S.own[k] || 0) + +t.dataset.d); if (n) S.own[k] = n; else delete S.own[k]; save(); draw(); }
     else if (t.hasAttribute('data-wish')) { const k = ck(set, c); if (S.want[k]) delete S.want[k]; else S.want[k] = 1; save(); draw(); }
     else if (t.hasAttribute('data-close')) closeSheet();
   };
 }
+// after the popup changed a card: in a plain set grid just redraw that tile (no flash of 176 pictures reloading);
+// anywhere else (binder, filtered lists, Missing, Wishlist) the page is redrawn, waiting briefly for its pictures
+async function refreshAfterSheet(skey, cid) {
+  const set = S.tracked.find(s => sk(s) === skey), c = set && (cardsCache[skey] || []).find(x => String(x.id) === String(cid));
+  const tile = document.querySelector(`#view .grid .c[data-sk="${CSS.escape(skey)}"][data-card="${CSS.escape(String(cid))}"]`);
+  const keeps = ui.filter === 'all' || (ui.filter === 'missing' && !S.own[ck(set, c)]) || (ui.filter === 'owned' && S.own[ck(set, c)]);
+  if (ui.page === 'set' && tile && c && keeps && VIEW() !== 'binder' && VIEW() !== 'table') {
+    const t = document.createElement('div'); t.innerHTML = cardTile(set, c); const fresh = t.firstElementChild;
+    const old = tile.querySelector('.im img'), im = fresh.querySelector('.im img');
+    if (old && im) im.replaceWith(old);   // keep the already-decoded picture
+    tile.replaceWith(fresh); updateSetStats(set); return;
+  }
+  await Promise.race([render(), W(250)]);
+  await Promise.race([Promise.all([...document.querySelectorAll('#view img')].slice(0, 40).map(i => i.decode ? i.decode().catch(() => {}) : 0)), W(200)]);
+}
+// Opening a card: the grid picture itself lifts out of its slot and flies to its place in the popup while the page behind
+// blurs and the panel fades in, all on the live page (no snapshots, so nothing swaps or flashes when it lands)
+function heroOpen(from, show) {
+  const a = from.getBoundingClientRect(), home = from.parentNode, next = from.nextSibling;
+  show();
+  const sh = $('sheet'), inn = $('sheetIn'), to = inn.querySelector('.detail>img');
+  if (!to) return;
+  inn.style.animation = 'none'; const b = to.getBoundingClientRect(); inn.style.animation = '';   // where the picture ends up, ignoring the panel's own entrance
+  if (!b.width) return;
+  to.style.visibility = 'hidden';
+  const fly = from; fly.classList.add('flyimg');
+  Object.assign(fly.style, { left: b.left + 'px', top: b.top + 'px', width: b.width + 'px', height: b.height + 'px' });
+  document.body.append(fly);
+  const k = a.width / b.width;
+  const anim = fly.animate([{ transform: `translate(${a.left - b.left}px,${a.top - b.top}px) scale(${k})`, borderRadius: (9 / k) + 'px' }, { transform: 'none', borderRadius: '12px' }],
+    { duration: 460, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'forwards' });
+  let done = false;
+  const land = () => { if (done) return; done = true; anim.cancel(); fly.classList.remove('flyimg'); fly.removeAttribute('style'); home.insertBefore(fly, next && next.parentNode === home ? next : null); to.style.visibility = ''; ui._hero = null; };
+  ui._hero = land; anim.finished.then(land, land); setTimeout(land, 800);
+}
 function closeSheet() {
   const sh = $('sheet'); if (!sh.classList.contains('on') || sh.classList.contains('off')) return;
+  if (ui._hero) ui._hero();   // tapped away while it was still opening: land the picture first, then close
   const [skey, cid] = sh._card || [], img = $('sheetIn').querySelector('.detail>img');
   const tileImg = () => skey && document.querySelector(`#view .c[data-sk="${CSS.escape(skey)}"][data-card="${CSS.escape(cid)}"] .im img`);
-  if (img && document.startViewTransition && !calm()) {
-    img.style.viewTransitionName = 'hero'; document.documentElement.dataset.nav = 'sheetclose'; sh.classList.add('vt');
-    const vt = document.startViewTransition(async () => { img.style.viewTransitionName = ''; sh.classList.remove('on', 'vt'); await Promise.race([render(), W(250)]); const t = tileImg(); if (t) { t.loading = 'eager'; t.style.viewTransitionName = 'hero'; if (t.decode) await Promise.race([t.decode().catch(() => {}), W(150)]); } });
-    vt.finished.finally(() => { const t = tileImg(); if (t) t.style.viewTransitionName = ''; delete document.documentElement.dataset.nav; });
+  const finish = () => { sh.classList.remove('on', 'off', 'vt'); if (sh._dirty) refreshAfterSheet(skey, cid); };
+  if (calm()) { finish(); return; }
+  // Closing animates the real page, not view-transition snapshots, so nothing gets swapped (or "refreshes") at the end:
+  // the blur and dim fade off the live page, the panel fades away, and a copy of the picture flies back into its grid slot
+  const tile = tileImg(), a = img && img.getBoundingClientRect(), b = tile && tile.getBoundingClientRect();
+  const onScreen = b && b.width && b.bottom > 0 && b.top < innerHeight;
+  sh.classList.remove('vt'); sh.classList.add('off');
+  if (a && a.width && onScreen) {
+    const hole = document.createElement('div'); hole.style.cssText = `width:${a.width}px;height:${a.height}px;margin:${getComputedStyle(img).margin}`;
+    img.replaceWith(hole);   // keep the picture's space in the fading panel so nothing beside it shifts
+    const fly = img; fly.removeAttribute('onerror'); fly.classList.add('flyimg');
+    Object.assign(fly.style, { left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px' });
+    document.body.append(fly); tile.style.visibility = 'hidden';
+    const dx = b.left - a.left, dy = b.top - a.top, k = b.width / a.width;
+    const anim = fly.animate([{ transform: 'none', borderRadius: '12px' }, { transform: `translate(${dx}px,${dy}px) scale(${k})`, borderRadius: (9 / k) + 'px' }],
+      { duration: 420, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'forwards' });
+    let done = false;
+    const end = () => { if (done) return; done = true; const t = tileImg(); if (t) t.style.visibility = ''; tile.style.visibility = ''; fly.remove(); };
+    setTimeout(finish, 320);
+    anim.finished.then(end, end); setTimeout(end, 700);
     return;
   }
-  if (calm()) { sh.classList.remove('on'); render(); return; }
-  sh.classList.add('off');   // slide down, then re-render underneath
-  setTimeout(() => { sh.classList.remove('on', 'off'); render(); }, 260);
+  setTimeout(finish, 320);
 }
 $('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
 addEventListener('keydown', e => { if (e.key === 'Escape' && $('sheet').classList.contains('on')) closeSheet(); });
@@ -1100,6 +1153,9 @@ const DEPTH = { games: 0, game: 1, set: 2 };
 const dirTo = page => (DEPTH[page] ?? 0) > (DEPTH[ui.page] ?? 0) ? 'fwd' : (DEPTH[page] ?? 0) < (DEPTH[ui.page] ?? 0) && DEPTH[page] != null && DEPTH[ui.page] != null ? 'back' : 'fade';
 function swap(update, dir = 'fade') {
   if (!document.startViewTransition || calm() || document.visibilityState !== 'visible') { update(); return; }
+  // same screen, new content (grid/table/binder, language, kind): a quick fade on the live page. Snapshotting a long table
+  // or grid for a crossfade costs a dropped frame before anything moves, and nothing here needs to slide
+  if (dir === 'soft') { Promise.resolve().then(update).catch(() => {}).finally(() => $('view').animate([{ opacity: .3 }, { opacity: 1 }], { duration: 240, easing: 'cubic-bezier(.22,1,.36,1)' })); return; }
   const root = document.documentElement; root.dataset.nav = dir;
   // wait for the new screen, but never freeze the tap for long if it is loading from the network
   const vt = document.startViewTransition(() => Promise.race([Promise.resolve().then(update).catch(() => {}), W(300)]));

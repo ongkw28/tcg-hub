@@ -2,6 +2,7 @@
 // Reads data/price-sets.json, writes data/prices/<lang>/<setId>.json and data/prices/fx.json.
 // Run: node scripts/price-snapshot.mjs   (GitHub Actions runs it once a day)
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { groupFor, productIndex, todaysPrices, numKey } from './tcgcsv.mjs';
 
 // TCGdex rarity names that count as "AR and above" (same list as HIGH_RARITY in app.js)
 const HIGH = ['Illustration rare', 'Special illustration rare', 'Ultra Rare', 'Hyper rare', 'Mega Hyper Rare', 'Black White Rare',
@@ -63,11 +64,20 @@ for (const [lang, id] of sets) {
   if (!ids.length) { console.log(`${lang}/${id}: no AR-and-above cards found`); continue; }
   const file = `data/prices/${lang}/${id}.json`;
   const doc = await readJSON(file, { set: id, lang, cards: {} });
+  // TCGplayer market prices for the whole set in two requests (tcgcsv); also covers Japanese cards TCGdex has no TCGplayer price for
+  let pid = new Map(), tp = new Map();
+  try {
+    const enName = lang === 'en' ? (await getJSON(`${API}/en/sets/${encodeURIComponent(id)}`).catch(() => null))?.name : null;
+    const g = await groupFor(lang, id, enName);
+    if (g) { doc.tcgGroup = g.groupId; [pid, tp] = await Promise.all([productIndex(g), todaysPrices(g)]); }
+  } catch (e) { console.log(`${lang}/${id}: TCGplayer list unavailable (${e.message})`); }
   await pool(ids, 8, async cid => {
     const d = await getJSON(`${API}/${lang}/cards/${encodeURIComponent(cid)}`).catch(() => null); if (!d) return;
     const meta = high[lang].get(cid), p = pricesOf(d);
     const c = doc.cards[cid] || (doc.cards[cid] = { n: meta.n, name: meta.name, r: meta.r, h: [] });
     c.r = meta.r; c.name = meta.name;
+    const prod = pid.get(numKey(meta.n));
+    if (prod) { c.p = prod; if (tp.get(prod)) p.t = tp.get(prod); }
     if (!p.t && !p.m) return;
     c.h = c.h.filter(x => x[0] !== today); c.h.push([today, p.t, p.m]); total++;
   });

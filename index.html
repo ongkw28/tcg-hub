@@ -341,8 +341,9 @@ label{display:block;font-size:14px;font-weight:600;margin:14px 0 6px}
 .sheet .in{background:var(--pocket);width:min(560px,100%);max-height:92vh;overflow:auto;border-radius:12px 12px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom))}
 @media(min-width:700px){.sheet{align-items:center}.sheet .in{border-radius:12px}}
 .sheet .in{width:min(760px,100%)}
+.sheet .in.tall{height:92vh}
 .detail{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px;align-items:start}
-.detail>img{width:100%;border-radius:10px;box-shadow:0 10px 24px -12px #000a;display:block}
+.detail>img{width:100%;aspect-ratio:63/88;object-fit:cover;border-radius:10px;box-shadow:0 10px 24px -12px #000a;display:block}
 @media(max-width:600px){.detail{grid-template-columns:1fr}.detail>img{max-width:min(340px,100%);margin:0 auto}}
 .facts{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0;font-size:15px}
 .facts dt{color:var(--mut)}.facts dd{margin:0;font-weight:600}
@@ -458,7 +459,7 @@ html body:not(.loginmode){background:
 .sart{background:rgba(0,0,0,.25)!important}
 .ctr{border-bottom-color:var(--gline)!important}
 .top{border-bottom-color:var(--gline)}
-@media(prefers-reduced-transparency:reduce){.side,.stile,.srow2,.pill,.ctable,.sheet .in{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--pocket)!important}}
+@media(prefers-reduced-transparency:reduce){.sheet{-webkit-backdrop-filter:none;backdrop-filter:none}.side,.stile,.srow2,.pill,.ctable,.sheet .in{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--pocket)!important}}
 
 /* ================= permanent icon rail with tooltips ================= */
 :root,.collapsed{--sw:68px}
@@ -713,8 +714,9 @@ html[data-device=phone] .lrow2{flex-direction:column;align-items:stretch;gap:8px
 html[data-device=phone] .lrow2 .lang{align-self:stretch}
 
 /* card details sheet: full width, picture not too tall */
+html[data-device=phone] .sheet .in.tall{height:88vh}
 html[data-device=phone] .sheet .in{max-height:88vh;padding:14px 14px calc(14px + env(safe-area-inset-bottom))}
-html[data-device=phone] .detail>img{max-height:46vh;width:auto;max-width:100%}
+html[data-device=phone] .detail>img{height:min(46vh,calc((100vw - 28px) * 88 / 63));width:auto;max-width:100%;margin:0 auto}
 html[data-device=phone] .sheet .in{background:var(--page)!important}
 html[data-device=phone] .pxchart{height:150px}
 html[data-device=phone] .pxlinks a{min-height:38px;padding:0 12px;font-size:13px}
@@ -781,15 +783,33 @@ html[data-nav=sheet]::view-transition-old(page),html[data-nav=sheet]::view-trans
 html[data-nav=sheetclose]::view-transition-old(page),html[data-nav=sheetclose]::view-transition-new(page){animation:none}
 .sheet{view-transition-name:sheet}
 html[data-nav=sheet]::view-transition-new(sheet){animation:vt-fade-in .3s ease-out both}
-html[data-nav=sheetclose]::view-transition-old(sheet){animation:vt-fade-out .24s ease-in both}
+html[data-nav=sheetclose]::view-transition-old(sheet){animation:vt-fade-out .26s var(--out) both}
+/* the popup's background blur can't be captured in a view-transition snapshot, so blur the snapshot of the page instead:
+   it eases in while the card zooms out of the grid and hands over to the real backdrop blur with no jump (and the reverse on close) */
+html[data-nav=sheet]::view-transition-old(page),html[data-nav=sheet]::view-transition-old(root),
+html[data-nav=sheetclose]::view-transition-old(page),html[data-nav=sheetclose]::view-transition-old(root){animation:none;opacity:0}
+html[data-nav=sheet]::view-transition-new(page),html[data-nav=sheet]::view-transition-new(root){animation:vt-blur-in .34s ease-out both}
+html[data-nav=sheetclose]::view-transition-new(page),html[data-nav=sheetclose]::view-transition-new(root){animation:vt-blur-out .3s var(--out) both}
+@keyframes vt-blur-in{from{filter:blur(0) saturate(1)}to{filter:blur(14px) saturate(1.2)}}
+@keyframes vt-blur-out{from{filter:blur(14px) saturate(1.2)}to{filter:blur(0) saturate(1)}}
+/* closing a card: the picture that flies back into the grid (a copy, above everything) */
+.flyimg{position:fixed;z-index:60;margin:0;object-fit:cover;transform-origin:0 0;pointer-events:none;will-change:transform;box-shadow:0 18px 40px -18px #000c}
+/* closing: panel fades and settles while the live blur and dim fade off together */
+@keyframes sh-close{to{opacity:0;transform:scale(.98)}}
 
 /* details sheet without view transitions: rise in, sink out */
 .sheet.on{animation:sh-bg .3s ease-out both}
 .sheet.on .in{animation:sh-up .46s var(--spring) both}
 .sheet.vt,.sheet.vt .in{animation:none}
-.sheet.off{animation:sh-bg .26s ease-in reverse both}
-.sheet.off .in{animation:sh-down .26s cubic-bezier(.4,0,1,1) both}
-@keyframes sh-bg{from{background-color:transparent}}
+/* closing (must come after .sheet.on: the popup has both classes while it closes) */
+.sheet.off{animation:sh-bg-out .32s cubic-bezier(.33,.6,.4,1) both}
+@keyframes sh-bg-out{to{background-color:transparent;-webkit-backdrop-filter:blur(0);backdrop-filter:blur(0)}}
+.sheet.off .in{animation:sh-close .24s cubic-bezier(.33,.6,.4,1) both}
+@keyframes sh-bg{from{background-color:transparent;-webkit-backdrop-filter:blur(0);backdrop-filter:blur(0)}}
+/* card popup: blur what's behind it and freeze the page underneath */
+.sheet{-webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2)}
+.sheet .in{overscroll-behavior:contain}
+html:has(.sheet.on),html:has(.sheet.on) body{overflow:hidden}
 @keyframes sh-up{from{transform:translateY(100%)}}
 @keyframes sh-down{to{transform:translateY(100%)}}
 @media(min-width:700px){@keyframes sh-up{from{transform:translateY(24px) scale(.96);opacity:0}}@keyframes sh-down{to{transform:translateY(16px) scale(.97);opacity:0}}}
@@ -855,5 +875,5 @@ button:active:not(:disabled){scale:.96;transition-duration:.08s}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=34"></script>
-<script src="app.js?v=99"></script>
+<script src="app.js?v=109"></script>
 </body></html>
