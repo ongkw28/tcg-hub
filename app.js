@@ -215,7 +215,7 @@ const GAMES = {
     async sets() {
       const [sets, decks] = await Promise.all([getJSON('https://optcgapi.com/api/allSets/'), getJSON('https://optcgapi.com/api/allDecks/').catch(() => [])]);
       const grp = c => /^OP/i.test(c) ? 'Booster packs' : /^EB/i.test(c) ? 'Extra boosters' : /^PRB/i.test(c) ? 'Premium boosters' : 'Other';
-      const a = (sets || []).map(s => ({ id: s.set_id, name: s.set_name, code: s.set_id, kind: 'set', group: grp(s.set_id) })).filter(s => s.id);
+      const a = (sets || []).map(s => ({ id: s.set_id, name: s.set_name, code: String(s.set_id).replace(/^OP(\d+)-EB\d+$/i, 'OP-$1'), kind: 'set', group: grp(s.set_id) })).filter(s => s.id);
       const b = (decks || []).map(s => ({ id: s.structure_deck_id, name: s.structure_deck_name, code: s.structure_deck_id, kind: 'deck', group: 'Starter decks' })).filter(s => s.id);
       const desc = (x, y) => String(y.code).localeCompare(String(x.code), undefined, { numeric: true });
       const order = { 'Booster packs': 0, 'Extra boosters': 1, 'Premium boosters': 2, 'Starter decks': 3, 'Other': 4 };
@@ -226,7 +226,8 @@ const GAMES = {
       const j = await getJSON(url), seen = new Set();
       return (Array.isArray(j) ? j : (j.results || [])).map(c => {
         const cid = c.card_image_id || c.card_set_id;
-        return { id: cid, n: c.card_set_id || cid, name: (c.card_name || '') + (/_p\d/i.test(cid) ? ' (Parallel)' : ''), r: c.rarity || '', img: c.card_image, imgL: c.card_image, price: +(c.market_price || c.inventory_price || 0) };
+        const par = /_p\d/i.test(cid), nm = c.card_name || '';
+        return { id: cid, n: c.card_set_id || cid, name: nm + (par && !/\((alternate art|sp|spr|manga|pirate foil|parallel|box topper)\b/i.test(nm) ? ' (Parallel)' : ''), r: par && c.rarity !== 'TR' ? opVariant(nm) : c.rarity || '', br: c.rarity || '', img: c.card_image, imgL: c.card_image, price: +(c.market_price || c.inventory_price || 0) };
       }).filter(c => c.id && !seen.has(c.id) && seen.add(c.id));
     }
   }
@@ -261,7 +262,7 @@ function sharpenCards(set, c) {
 }
 async function loadCards(set, force) {
   const k = sk(set);
-  const stale = c => c && c.length && ((set.game === 'lc' && (c[0].v === undefined || c.some(x => /epic/i.test(x.r) && x.v === 'foil')))
+  const stale = c => c && c.length && ((set.game === 'op' && c.some(x => /_p\d/i.test(String(x.id)) && x.br === undefined || x.r === 'Alt art' && x.br === 'TR')) || (set.game === 'lc' && (c[0].v === undefined || c.some(x => /epic/i.test(x.r) && x.v === 'foil')))
     || (set.game === 'pk' && set.lang === 'ja' && !c.some(x => x.img)));   // saved before the Japanese picture fallback   // saved before cold foils existed
   if (stale(cardsCache[k])) delete cardsCache[k];
   if (!force && cardsCache[k]) return cardsCache[k];
@@ -360,6 +361,27 @@ const jpLogo = s => { if (LOCAL_LOGO[s.id]) return LOCAL_LOGO[s.id]; const f = S
 // and Collectr's for sets 1-4 with the white backdrop cut out (.png)
 const LC_LOGO = { 1: 'png', 2: 'png', 3: 'png', 4: 'png', 5: 'webp', 6: 'webp', 7: 'webp', 8: 'webp', 9: 'webp', 10: 'webp', 11: 'webp', 12: 'webp', 13: 'webp', 14: 'webp' };
 const lcLogo = code => LC_LOGO[code] ? `logos/lc-${code}.${LC_LOGO[code]}` : '';
+// One Piece set logos saved in logos/ (from Collectr, white background cut out); OP-01 to OP-06 have none, so they keep their code
+const OP_LOGO = new Set(['OP-07','OP-08','OP-09','OP-10','OP-11','OP-12','OP-13','OP14-EB04','OP15-EB04','OP-16','OP-17','OP-18','EB-01','EB-02','EB-03','EB-05','PRB-01','PRB-02']);
+// Original booster-pack emblems for the One Piece series tiles (Booster packs / Extra boosters / Premium boosters)
+function packSVG(fill, fill2, label, extra) {
+  const crimp = y => Array.from({ length: 9 }, (_, i) => `${2 + i * 4},${y + (i % 2 ? 2.4 : 0)}`).join(' ');
+  const pack = (tx, rot, op, lab) => `<g transform="translate(${tx} 4) rotate(${rot} 18 28)" opacity="${op}">
+    <path d="M2 6 L${crimp(3).split(' ').join(' L')} L34 6 L34 50 L${crimp(50).split(' ').reverse().join(' L')} L2 50 Z" fill="url(#pg-${label})" stroke="#0005" stroke-width=".6"/>
+    <rect x="2" y="12" width="32" height="2" fill="#fff3"/><rect x="2" y="44" width="32" height="1.4" fill="#0003"/>
+    <text x="18" y="33" text-anchor="middle" font-family="Barlow Condensed,system-ui,sans-serif" font-weight="800" font-size="${label.length > 2 ? 9.5 : 12}" fill="#fff" letter-spacing=".3">${lab ? label : ''}</text></g>`;
+  return `<svg class="packart" viewBox="6 -2 82 64" aria-hidden="true"><defs><linearGradient id="pg-${label}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${fill}"/><stop offset="1" stop-color="${fill2}"/></linearGradient></defs>
+    ${pack(12, -16, .6)}${pack(44, 14, .8)}${pack(28, 0, 1, 1)}${extra || ''}</svg>`;
+}
+const SERIES_ART = {
+  'op:Booster packs': () => packSVG('#e0313f', '#8e0f1c', 'OP'),
+  'op:Extra boosters': () => packSVG('#2bb3bf', '#145d73', 'EB', '<path d="M74 8 l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#bff3f6"/>'),
+  'op:Premium boosters': () => packSVG('#f3c766', '#9a6a1e', 'PRB', '<path d="M71 6 l2.4 6 6 2.4-6 2.4-2.4 6-2.4-6-6-2.4 6-2.4z" fill="#fff4cf"/><circle cx="20" cy="12" r="1.6" fill="#fff4cf"/>')
+};
+// One Piece special versions: the database puts them in the card name, not the rarity
+const OP_RAR = ['L', 'C', 'UC', 'R', 'SR', 'SEC', 'TR', 'PR', 'Alt art', 'SP', 'Manga', 'Pirate foil'];
+const opVariant = nm => /\(manga\)/i.test(nm) ? 'Manga' : /\(spr?\)/i.test(nm) ? 'SP' : /\(pirate foil\)/i.test(nm) ? 'Pirate foil' : 'Alt art';
+const opLogo = id => OP_LOGO.has(String(id)) ? `logos/op-${id}.png` : '';
 const cxLogo = id => CX_LOGO[id] ? `https://public.getcollectr.com/public-assets/catalog-groups/group_${CX_LOGO[id]}.png?optimizer=image&format=webp&width=600&quality=80` : '';
 // last resort for sets nobody has a logo for (vintage sets, decks, promos): a typeset wordmark of the Japanese name
 const WORD = {};
@@ -387,6 +409,7 @@ function setIcon(gk, s) {
     return `<span class="sico jsym"><img src="https://s3.limitlesstcg.com/sets/jp/${esc(s.id)}.png" alt="" loading="lazy" decoding="async" onerror="this.parentNode.outerHTML=window.tcgThumbHtml(this.dataset.k)" data-k="${esc(s.id)}"></span>`;
   }
   if (s.thumbs && s.thumbs.length) { THUMBSRC[s.id] = s; return thumbIcon(s); }
+  if (gk === 'op' && opLogo(s.id)) return `<span class="slogo"><img src="${esc(opLogo(s.id))}" alt="" loading="lazy" decoding="async" onerror="this.parentNode.outerHTML='<span class=&quot;sico txt g-opb&quot;>${esc(String(s.code || '').slice(0, 5))}</span>'"></span>`;
   if (gk === 'lc' && lcLogo(s.code)) return `<span class="slogo"><img src="${esc(lcLogo(s.code))}" alt="" loading="lazy" decoding="async" onerror="this.parentNode.outerHTML='<span class=&quot;sico txt g-lcb&quot;>${esc(String(s.code))}</span>'"></span>`;
   return otherIcon(gk, s);
 }
@@ -479,8 +502,8 @@ async function renderGame() {
   };
   let html;
   if (tilesMode) {
-    html = `<div class="stiles">${groups.map(gr => { const top = gr.sets[0], owned = gr.sets.filter(s => m[sk({ game: gk, id: s.id, lang })]).length;
-      return `<button class="stile" data-series="${esc(gr.name)}"><span class="stlogo">${top.glogo ? `<img src="${esc(top.glogo)}" alt="" loading="lazy" decoding="async" onerror="this.outerHTML=''">` : setIcon(gk, top)}</span>
+    html = `<div class="stiles${groups.length <= 4 ? ' few' : ''}" style="--n:${groups.length}">${groups.map(gr => { const top = gr.sets[0], owned = gr.sets.filter(s => m[sk({ game: gk, id: s.id, lang })]).length;
+      return `<button class="stile" data-series="${esc(gr.name)}"><span class="stlogo">${SERIES_ART[gk + ':' + gr.name] ? SERIES_ART[gk + ':' + gr.name]() : top.glogo ? `<img src="${esc(top.glogo)}" alt="" loading="lazy" decoding="async" onerror="this.outerHTML=''">` : setIcon(gk, top)}</span>
         <span class="stname">${esc(gr.name)}</span><span class="stmeta">${gr.sets.length} set${gr.sets.length === 1 ? '' : 's'}${owned ? `, ${owned} started` : ''}</span></button>`; }).join('')}</div>`;
   } else {
     const shown = ui.series ? groups.filter(x => x.name === ui.series) : groups;
@@ -644,6 +667,7 @@ async function renderSet() {
   cards = visible(set);
   const x = statFor(set), q = ui.q.toLowerCase();
   const rarities = [...new Set(cards.map(c => c.r).filter(Boolean))];
+  if (set.game === 'op') rarities.sort((a, b) => (OP_RAR.indexOf(a) + 1 || 99) - (OP_RAR.indexOf(b) + 1 || 99));
   let list = cards.filter(c => {
     const o = qty(set, c) > 0, w = S.want[ck(set, c)];
     if (ui.filter === 'owned' && !o) return false; if (ui.filter === 'missing' && o) return false; if (ui.filter === 'want' && !w) return false;
