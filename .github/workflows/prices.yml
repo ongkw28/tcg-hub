@@ -19,9 +19,11 @@ jobs:
         with:
           node-version: 20
       - run: node scripts/price-snapshot.mjs
+      - name: Japanese One Piece pictures from OP.TCG
+        run: node scripts/op-jp-images.mjs || echo 'kept the old picture list'
       - name: Save the new prices
         run: |
           git config user.name "price-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/prices data/shop
+          git add data/prices data/shop data/op-jp-images.json
           git diff --cached --quiet || { git commit -m "Price snapshot $(date -u +%F)" && git push; }

@@ -12,7 +12,23 @@ import { CAT, groupFor, productIndex, todaysPrices, shopIndex, numKey } from './
 const HIGH = ['Illustration rare', 'Special illustration rare', 'Ultra Rare', 'Hyper rare', 'Mega Hyper Rare', 'Black White Rare',
   'Character Rare', 'Character Super Rare', 'Shiny Ultra Rare', 'Secret Rare', 'Futuristic Rare', 'Mega Attack Rare', 'RGB Rare'];
 const LC_HIGH = /^(epic|enchanted|iconic)$/i;                                   // keep in step with isHighEnd in app.js
-const opHigh = c => ['SEC', 'TR'].includes(c.rarity) || /_p\d/i.test(c.card_image_id || '');
+// One Piece: optcgapi gives some special versions (Manga, SP, Gold, TR...) the same image id as the normal card.
+// Keep them all: in each group the shortest name keeps the id, the others get id + '_' + a slug of their name.
+// Keep this rule identical in app.js and scripts/price-snapshot.mjs so prices line up.
+const opIds = list => {
+  const g = new Map();
+  (list || []).forEach(c => { const k = c.card_image_id || c.card_set_id; if (!k) return; if (!g.has(k)) g.set(k, []); g.get(k).push(c); });
+  const out = [], used = new Set();
+  g.forEach((arr, k) => {
+    arr.sort((a, b) => (a.card_name || '').length - (b.card_name || '').length || (a.card_name || '').localeCompare(b.card_name || ''));
+    arr.forEach((c, i) => { const id = i ? k + '_' + (c.card_name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) : k;
+      if (used.has(id)) return; used.add(id); out.push(Object.assign({}, c, { _id: id, _dup: i > 0 })); });
+  });
+  return out;
+};
+// the special version a card name describes ('' when it names none)
+const opTag = nm => /\(manga\)/i.test(nm) ? 'Manga' : /super-alt art/i.test(nm) ? 'Super alt art' : /\(gold\)/i.test(nm) ? 'Gold' : /\(spr?\)/i.test(nm) ? 'SP' : /\(tr\)/i.test(nm) ? 'TR' : /\(pirate foil\)/i.test(nm) ? 'Pirate foil' : /\(pandaman art\)/i.test(nm) ? 'Pandaman' : '';
+const opHigh = c => ['SEC', 'TR'].includes(c.rarity) || /_p\d/i.test(c.card_image_id || '') || c._dup || !!opTag(c.card_name || '');
 const API = 'https://api.tcgdex.net/v2';
 const today = new Date().toISOString().slice(0, 10);
 
@@ -141,14 +157,13 @@ for (const s of lcSets) {
 /* ---------- One Piece: optcgapi names match TCGplayer's product names ---------- */
 const opSets = (await getJSON('https://optcgapi.com/api/allSets/').catch(() => null)) || [];
 for (const s of opSets) {
-  const list = (await getJSON(`https://optcgapi.com/api/sets/${encodeURIComponent(s.set_id)}/`).catch(() => null)) || [];
-  const seen = new Set(), hi = list.filter(c => opHigh(c) && !seen.has(c.card_image_id) && seen.add(c.card_image_id));
+  const list = opIds((await getJSON(`https://optcgapi.com/api/sets/${encodeURIComponent(s.set_id)}/`).catch(() => null)) || []);
+  const hi = list.filter(opHigh);
   const { g, pid, tp } = await tcgList(CAT.op, s.set_id, s.set_name, true);
-  const seen2 = new Set();
-  await saveShop('op', s.set_id, g, list.filter(c => c.card_image_id && !seen2.has(c.card_image_id) && seen2.add(c.card_image_id)).map(c => [c.card_image_id, pid.get((c.card_name || '').toLowerCase())]));
+  await saveShop('op', s.set_id, g, list.map(c => [c._id, pid.get((c.card_name || '').toLowerCase())]));
   if (!hi.length) continue;
   const cards = hi.map(c => { const prod = pid.get((c.card_name || '').toLowerCase());
-    return { id: c.card_image_id, n: c.card_set_id, name: c.card_name, r: c.rarity, p: prod, t: (prod && tp.get(prod)) || r2(+(c.market_price || 0)) }; });
+    return { id: c._id, n: c.card_set_id, name: c.card_name, r: c.rarity, p: prod, t: (prod && tp.get(prod)) || r2(+(c.market_price || 0)) }; });
   const r = await saveSet('op', s.set_id, CAT.op, g, cards); done.push(r.key); total += r.n;
 }
 

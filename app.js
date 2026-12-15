@@ -13,6 +13,12 @@ const money = v => '$' + (v || 0).toFixed(2);
 const TAIL = ['R', 'G', 'B', 'GRA', 'FIR', 'WAT', 'LIG', 'PSY', 'FIG', 'DAR', 'MET', 'FAI'];
 const numKey = n => { const m = String(n).match(/\d+/); if (m) return +m[0]; const i = TAIL.indexOf(String(n)); return i < 0 ? 99999 : 100000 + i; };
 const byNum = (a, b) => numKey(a.n) - numKey(b.n) || String(a.n).localeCompare(String(b.n));
+// One Piece numbers look like OP18-001: the set's own cards first by number, each followed by its special versions, then cards from other sets
+const opCmp = set => { const own = String(set.id).split('-').slice(0, 2).join('').replace(/^([A-Z]+\d+).*$/i, '$1').toUpperCase();
+  const k = c => { const [p, num] = String(c.n).toUpperCase().split('-'); const base = String(c.id) === String(c.n);
+    return [p === own ? 0 : 1, p === own ? '' : p, parseInt(num, 10) || 0, base ? 0 : 1 + Math.max(0, (typeof OP_RAR !== 'undefined' ? OP_RAR.indexOf(c.r) : 0)), String(c.id)]; };
+  return (a, b) => { const x = k(a), y = k(b); for (let i = 0; i < x.length; i++) { if (x[i] < y[i]) return -1; if (x[i] > y[i]) return 1; } return 0; }; };
+const cardOrder = set => set && set.game === 'op' ? opCmp(set) : byNum;
 const toast = msg => { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2200); };
 const W = ms => new Promise(r => setTimeout(r, ms));
 
@@ -223,12 +229,15 @@ const GAMES = {
     },
     async cards(id, set) {
       const url = set && set.kind === 'deck' ? `https://optcgapi.com/api/decks/${encodeURIComponent(id)}/` : `https://optcgapi.com/api/sets/${encodeURIComponent(id)}/`;
-      const j = await getJSON(url), seen = new Set();
-      return (Array.isArray(j) ? j : (j.results || [])).map(c => {
-        const cid = c.card_image_id || c.card_set_id;
-        const par = /_p\d/i.test(cid), nm = c.card_name || '';
-        return { id: cid, n: c.card_set_id || cid, name: nm + (par && !/\((alternate art|sp|spr|manga|pirate foil|parallel|box topper)\b/i.test(nm) ? ' (Parallel)' : ''), r: par && c.rarity !== 'TR' ? opVariant(nm) : c.rarity || '', br: c.rarity || '', img: c.card_image, imgL: c.card_image, price: +(c.market_price || c.inventory_price || 0) };
-      }).filter(c => c.id && !seen.has(c.id) && seen.add(c.id));
+      const j = await getJSON(url);
+      const jpPics = set && set.lang === 'ja' ? await opJpImages() : null, used = new Set();
+      return opIds(Array.isArray(j) ? j : (j.results || [])).map(c => {
+        const cid = c._id, par = /_p\d/i.test(c.card_image_id || ''), nm = c.card_name || '', tag = opTag(nm);
+        const r = c.rarity === 'TR' ? 'TR' : tag || (par ? 'Alt art' : c.rarity || '');
+        // Japanese prints: OP.TCG's Japanese picture for this card and version (used with their permission), else the English one
+        const jp = jpPics ? opJpPick(jpPics[c.card_set_id], cid, r, used) : '';
+        return { id: cid, n: c.card_set_id || cid, name: nm + (par && !/\((alternate art|sp|spr|manga|pirate foil|parallel|box topper)\b/i.test(nm) ? ' (Parallel)' : ''), r, br: c.rarity || '', ov: 6, img: jp || c.card_image, imgL: jp || c.card_image, en: jp ? c.card_image : '', price: +(c.market_price || c.inventory_price || 0) };
+      });
     }
   }
 };
@@ -262,13 +271,13 @@ function sharpenCards(set, c) {
 }
 async function loadCards(set, force) {
   const k = sk(set);
-  const stale = c => c && c.length && ((set.game === 'op' && c.some(x => /_p\d/i.test(String(x.id)) && x.br === undefined || x.r === 'Alt art' && x.br === 'TR')) || (set.game === 'lc' && (c[0].v === undefined || c.some(x => /epic/i.test(x.r) && x.v === 'foil')))
+  const stale = c => c && c.length && ((set.game === 'op' && c[0].ov !== 6) || (set.game === 'lc' && (c[0].v === undefined || c.some(x => /epic/i.test(x.r) && x.v === 'foil')))
     || (set.game === 'pk' && set.lang === 'ja' && !c.some(x => x.img)));   // saved before the Japanese picture fallback   // saved before cold foils existed
   if (stale(cardsCache[k])) delete cardsCache[k];
   if (!force && cardsCache[k]) return cardsCache[k];
-  if (!force) { const c = await idb.get('cards:' + k).catch(() => null); if (c && !stale(c)) { sharpenCards(set, c).sort(byNum); cardsCache[k] = c; if (GAMES[set.game].enrich && c.length && !c.some(x => x.r)) enrichSet(set, c); return c; } }
+  if (!force) { const c = await idb.get('cards:' + k).catch(() => null); if (c && !stale(c)) { sharpenCards(set, c).sort(cardOrder(set)); cardsCache[k] = c; if (GAMES[set.game].enrich && c.length && !c.some(x => x.r)) enrichSet(set, c); return c; } }
   const cards = await GAMES[set.game].cards(set.id, set);
-  cards.sort(byNum);
+  cards.sort(cardOrder(set));
   // keep ticks made on an old "cold foil" entry for cards that only come as foils
   let moved = false;
   cards.filter(c => c.v === 'foilonly').forEach(c => { [S.own, S.want].forEach(m => { const old = sk(set) + ':' + c.id + '_foil';
@@ -330,7 +339,7 @@ function renderGames() {
   }).join('');
   $('view').innerHTML = `<section class="hubhead"><h2>Your collections</h2><p class="hubsum">Pick a game to see its sets and tick off your cards.</p></section>
     <div class="tcgs">${tiles}</div>`;
-  S.tracked.filter(s => !cardsCache[sk(s)]).forEach(s => idb.get('cards:' + sk(s)).then(c => { if (c) { sharpenCards(s, c).sort(byNum); cardsCache[sk(s)] = c; if (ui.page === 'games') renderGames(); } }).catch(() => {}));
+  S.tracked.filter(s => !cardsCache[sk(s)]).forEach(s => idb.get('cards:' + sk(s)).then(c => { if (c) { sharpenCards(s, c).sort(cardOrder(s)); cardsCache[sk(s)] = c; if (ui.page === 'games') renderGames(); } }).catch(() => {}));
 }
 
 /* ---------- game page: all sets as a list ---------- */
@@ -379,8 +388,39 @@ const SERIES_ART = {
   'op:Premium boosters': () => packSVG('#f3c766', '#9a6a1e', 'PRB', '<path d="M71 6 l2.4 6 6 2.4-6 2.4-2.4 6-2.4-6-6-2.4 6-2.4z" fill="#fff4cf"/><circle cx="20" cy="12" r="1.6" fill="#fff4cf"/>')
 };
 // One Piece special versions: the database puts them in the card name, not the rarity
-const OP_RAR = ['L', 'C', 'UC', 'R', 'SR', 'SEC', 'TR', 'PR', 'Alt art', 'SP', 'Manga', 'Pirate foil'];
-const opVariant = nm => /\(manga\)/i.test(nm) ? 'Manga' : /\(spr?\)/i.test(nm) ? 'SP' : /\(pirate foil\)/i.test(nm) ? 'Pirate foil' : 'Alt art';
+const OP_RAR = ['L', 'C', 'UC', 'R', 'SR', 'SEC', 'TR', 'PR', 'Alt art', 'SP', 'Manga', 'Gold', 'Super alt art', 'Pirate foil', 'Pandaman'];
+const OP_SPECIAL = OP_RAR.slice(8);
+// One Piece: optcgapi gives some special versions (Manga, SP, Gold, TR...) the same image id as the normal card.
+// Keep them all: in each group the shortest name keeps the id, the others get id + '_' + a slug of their name.
+// Keep this rule identical in app.js and scripts/price-snapshot.mjs so prices line up.
+const opIds = list => {
+  const g = new Map();
+  (list || []).forEach(c => { const k = c.card_image_id || c.card_set_id; if (!k) return; if (!g.has(k)) g.set(k, []); g.get(k).push(c); });
+  const out = [], used = new Set();
+  g.forEach((arr, k) => {
+    arr.sort((a, b) => (a.card_name || '').length - (b.card_name || '').length || (a.card_name || '').localeCompare(b.card_name || ''));
+    arr.forEach((c, i) => { const id = i ? k + '_' + (c.card_name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) : k;
+      if (used.has(id)) return; used.add(id); out.push(Object.assign({}, c, { _id: id, _dup: i > 0 })); });
+  });
+  return out;
+};
+// the special version a card name describes ('' when it names none)
+const opTag = nm => /\(manga\)/i.test(nm) ? 'Manga' : /super-alt art/i.test(nm) ? 'Super alt art' : /\(gold\)/i.test(nm) ? 'Gold' : /\(spr?\)/i.test(nm) ? 'SP' : /\(tr\)/i.test(nm) ? 'TR' : /\(pirate foil\)/i.test(nm) ? 'Pirate foil' : /\(pandaman art\)/i.test(nm) ? 'Pandaman' : '';
+// Japanese One Piece pictures from OP.TCG (optcg.app, used with permission), rebuilt nightly by scripts/op-jp-images.mjs
+let opJpCache = null;
+const opJpImages = () => opJpCache || (opJpCache = getJSON('data/op-jp-images.json').catch(() => { opJpCache = null; return {}; }));
+const OP_JP_X = { Manga: ['manga'], SP: ['alt sp', 'sp'], Gold: ['alt gold', 'gold', 'manga gold', 'alt sp gold'], 'Super alt art': ['alt gold', 'gold'], TR: ['tr', 'alt tr'], 'Pirate foil': ['foil'], Pandaman: ['alt'] };
+function opJpPick(list, id, r, used) {
+  if (!list || !list.length) return '';
+  const take = e => { if (!e || used.has(e[1])) return ''; used.add(e[1]); return e[1]; };
+  const p = String(id).match(/_p(\d+)$/), rp = String(id).match(/[_-]r(\d+)$/), base = !/[_]/.test(String(id)) && !rp;
+  if (base && r !== 'TR') return take(list.find(e => e[0] === ''));
+  if (rp) return take(list.filter(e => /reprint/.test(e[0]))[+rp[1] - 1]);           // Premium Booster reprints
+  const want = OP_JP_X[r] || (r === 'TR' ? ['tr', 'alt tr'] : []);
+  for (const x of want) { if (x === 'alt' && p) break; const e = list.find(e => e[0] === x && !used.has(e[1])); if (e) return take(e); }
+  if (p) return take(list.filter(e => e[0] === 'alt' && !used.has(e[1]))[0]);          // the next alternate art not yet taken
+  return '';
+}
 const opLogo = id => OP_LOGO.has(String(id)) ? `logos/op-${id}.png` : '';
 const cxLogo = id => CX_LOGO[id] ? `https://public.getcollectr.com/public-assets/catalog-groups/group_${CX_LOGO[id]}.png?optimizer=image&format=webp&width=600&quality=80` : '';
 // last resort for sets nobody has a logo for (vintage sets, decks, promos): a typeset wordmark of the Japanese name
@@ -634,6 +674,7 @@ const ENERGY_CODE = { GRA: 'G', FIR: 'R', WAT: 'W', LIG: 'L', PSY: 'P', FIG: 'F'
 const LOCAL_CARD = { 'M6a-B': 'cards/M6a-B.jpg', 'M6a-G': 'cards/M6a-G.jpg', 'M6a-R': 'cards/M6a-R.jpg' };
 function imgFallback(set, c) {
   if (LOCAL_CARD[c.id]) return LOCAL_CARD[c.id] === c.img ? '' : LOCAL_CARD[c.id];
+  if (set.game === 'op') return safeUrl(c.en) && c.en !== c.img ? c.en : '';   // Japanese picture missing: show the English one
   if (set.game === 'pk' && set.lang === 'ja' && ENERGY_CODE[c.n]) { const u = `https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/${set.id}/${set.id}_${ENERGY_CODE[c.n]}_R_JP_LG.png`; return u === c.img ? '' : u; }
   const n = parseInt(c.n, 10); if (set.game !== 'pk' || isNaN(n)) return '';
   if (set.lang === 'ja') { const u = `https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/${set.id}/${set.id}_${n}_R_JP_LG.png`; return u === c.img ? '' : u; }
@@ -763,7 +804,7 @@ const HIGH_RARITY = ['Illustration rare', 'Special illustration rare', 'Ultra Ra
 function isHighEnd(set, c) {
   if (set.kind === 'deck') return false;
   if (set.game === 'lc') return /^(epic|enchanted|iconic)$/i.test(c.r || '');                       // Lorcana's alt-art tiers
-  if (set.game === 'op') return ['SEC', 'TR'].includes(c.r) || /_p\d/i.test(String(c.id));        // One Piece: secret, treasure and every parallel
+  if (set.game === 'op') return ['SEC', 'TR'].includes(c.r) || OP_SPECIAL.includes(c.r) || /_p\d/i.test(String(c.id));        // One Piece: secret, treasure and every parallel
   if (HIGH_RARITY.includes(c.r)) return true;
   const n = parseInt(c.n, 10), official = +set.total || 0;
   return set.lang === 'ja' && official > 0 && n > official;   // numbered above the set (e.g. 205/187): a secret rare
