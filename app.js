@@ -1077,7 +1077,7 @@ async function cacheImages(sets) {
 const cloud = (() => {
   const cfg = window.FIREBASE_CONFIG, fb = window.firebase;
   const on = !!(cfg && fb);
-  let auth = null, db = null, user = null, ref = null, unsub = null, timer = null, status = '', applying = false, ready = !on;
+  let loaded = false, auth = null, db = null, user = null, ref = null, unsub = null, timer = null, status = '', applying = false, ready = !on;
   const pack = () => ({ tracked: S.tracked, own: S.own, want: S.want, cart: S.cart || {}, updated: Date.now() });
   function merge(r) {   // first sign-in on a device: combine what's here with what's in the account
     const own = Object.assign({}, r.own || {});
@@ -1087,22 +1087,44 @@ const cloud = (() => {
     S.tracked.forEach(t => { if (!seen.has(sk(t))) tr.push(t); });
     return { own, want, tracked: tr };
   }
-  function apply(d) { applying = true; S.own = d.own || {}; S.want = d.want || {}; S.tracked = d.tracked || []; if (d.cart) S.cart = d.cart; try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {} applying = false; render(); }
+  // What the account held when this device last loaded or saved. Saves send only the cards that changed since then,
+  // so two devices editing different cards can't overwrite each other, and a removal is saved as a removal.
+  let base = { own: {}, want: {}, cart: {}, tracked: [] };
+  const snapBase = () => { base = JSON.parse(JSON.stringify({ own: S.own, want: S.want, cart: S.cart || {}, tracked: S.tracked })); };
+  function changes() {
+    const out = [], FP = fb.firestore.FieldPath, DEL = fb.firestore.FieldValue.delete();
+    for (const f of ['own', 'want', 'cart']) {
+      const now = S[f] || {}, was = base[f] || {};
+      for (const k of new Set([...Object.keys(now), ...Object.keys(was)]))
+        if (JSON.stringify(now[k]) !== JSON.stringify(was[k])) out.push(new FP(f, k), now[k] === undefined ? DEL : now[k]);
+    }
+    if (JSON.stringify(S.tracked) !== JSON.stringify(base.tracked)) out.push('tracked', S.tracked);
+    return out;
+  }
+  function apply(d) { applying = true; S.own = d.own || {}; S.want = d.want || {}; S.tracked = d.tracked || []; if (d.cart) S.cart = d.cart; snapBase(); try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {} applying = false; render(); }
   function setStatus(t) { status = t; const el = $('syncStatus'); if (el) el.textContent = t; }
   if (on) {
     fb.initializeApp(cfg); auth = fb.auth(); db = fb.firestore();
     try { db.enablePersistence({ synchronizeTabs: true }).catch(() => {}); } catch (e) {}
     auth.onAuthStateChanged(async u => {
       const first = !ready; ready = true;
-      if (unsub) { unsub(); unsub = null; }
+      if (unsub) { unsub(); unsub = null; } loaded = false;
       user = u; ref = u ? db.collection('collections').doc(u.uid) : null;
       if (first || (u && ui.page === 'login')) { if (u && ui.page === 'login') ui.page = 'games'; render(); }
       if (!u) { setStatus(''); if (ui.page === 'settings') renderSettings(); return; }
       setStatus('Syncing…');
       try {
         const snap = await ref.get();
-        const m = merge(snap.exists ? snap.data() : {});
-        apply(m); await ref.set(Object.assign(pack(), {}));
+        // The account is the source of truth. Cards on this device are only added when they were made away from this account
+        // (e.g. without signing in), and only if you say so; merging every time brought back cards removed on another device.
+        const r = snap.exists ? snap.data() : {};
+        const extra = S.settings.syncUid === u.uid ? 0 : Object.keys(S.own).filter(k => S.own[k] > ((r.own || {})[k] || 0)).length;
+        let d = r;
+        if (!snap.exists) d = merge({});
+        else if (extra && confirm(`This device has ${extra} card${extra > 1 ? 's' : ''} that aren't in your account.\n\nOK: add them to your account.\nCancel: use your account exactly as it is.`)) d = merge(r);
+        S.settings.syncUid = u.uid;
+        apply(d); loaded = true;
+        if (d !== r) { await ref.set(pack()); snapBase(); }
         unsub = ref.onSnapshot(sn => { if (!sn.exists || sn.metadata.hasPendingWrites) return; const d = sn.data(); if (d.updated && d.updated !== lastPushed) apply(d); setStatus('Synced'); });
         setStatus('Synced');
       } catch (e) { setStatus("Couldn't sync: " + e.message); }
@@ -1135,13 +1157,14 @@ const cloud = (() => {
           <p class="wsmall">Without an account, your cards stay on this device only. You can sign in later under More.</p>
         </div></section>`;
     },
-    push() { if (!ref || applying) return; clearTimeout(timer); setStatus('Saving…');
-      timer = setTimeout(() => { const p = pack(); lastPushed = p.updated; ref.set(p).then(() => setStatus('Synced')).catch(e => setStatus("Couldn't sync: " + e.message)); }, 800); },
+    push() { if (!ref || applying || !loaded) return; clearTimeout(timer); setStatus('Saving…');
+      timer = setTimeout(() => { const ch = changes(); if (!ch.length) { setStatus('Synced'); return; } lastPushed = Date.now(); snapBase();
+        ref.update('updated', lastPushed, ...ch).then(() => setStatus('Synced')).catch(e => setStatus("Couldn't sync: " + e.message)); }, 800); },
     panel() {
       if (!on) return `<h2>Account</h2><p class="hint">Accounts and syncing aren't switched on for this app yet.</p>`;
       if (user) return `<h2>Account</h2><p class="hint">Signed in as <b>${esc(user.email || user.displayName || 'you')}</b>. Your collection syncs to every device where you sign in. <span id="syncStatus">${esc(status)}</span></p>
         <div class="row"><button id="signOut">Sign out</button></div><div style="height:24px"></div>`;
-      return `<h2>Account</h2><p class="hint">Sign in to keep your collection in sync across your phone, iPad and computer. Cards already on this device are added to your account when you sign in.</p>
+      return `<h2>Account</h2><p class="hint">Sign in to keep your collection in sync across your phone, iPad and computer. If this device has cards your account doesn't, you'll be asked whether to add them.</p>
         <div class="row"><button class="pri" id="gSign">Continue with Google</button></div>
         <form id="emailForm" class="authf"><input id="em" type="email" autocomplete="email" placeholder="Email" required><input id="pw" type="password" autocomplete="current-password" placeholder="Password (6+ characters)" minlength="6" required>
         <div class="row"><button type="submit" name="in">Sign in</button><button type="button" id="signUp">Create account</button><button type="button" id="reset">Forgot password</button></div></form>
@@ -1155,7 +1178,7 @@ const cloud = (() => {
         if (id === 'signIn') await auth.signInWithEmailAndPassword(em, pw);
         if (id === 'signUp') { if (!em || !pw || pw.length < 6) return msg('Enter an email and a password of at least 6 characters.'); await auth.createUserWithEmailAndPassword(em, pw); }
         if (id === 'reset') { if (!em) return msg('Type your email first, then tap Forgot password.'); await auth.sendPasswordResetEmail(em); msg('Password reset email sent to ' + em + '.'); }
-        if (id === 'signOut') { S.settings.guest = false; save(); await auth.signOut(); ui.page = 'login'; render(); toast('Signed out. Your cards stay on this device.'); }
+        if (id === 'signOut') { S.settings.guest = false; S.settings.syncUid = null; save(); await auth.signOut(); ui.page = 'login'; render(); toast('Signed out. Your cards stay on this device.'); }
       } catch (e) { msg(({ 'auth/invalid-credential': 'Wrong email or password.', 'auth/wrong-password': 'Wrong email or password.', 'auth/user-not-found': 'No account with that email. Tap Create account.', 'auth/email-already-in-use': 'That email already has an account. Tap Sign in.', 'auth/weak-password': 'Use a password of at least 6 characters.', 'auth/invalid-email': 'That email address looks wrong.' })[e.code] || e.message); }
     }
   };
@@ -1308,7 +1331,7 @@ const goPage = (page, extra) => { const dir = dirTo(page); swap(() => { if (extr
 $('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; closeMenu(); if (b.dataset.p === ui.page && !ui.q) return; swap(() => { ui.page = b.dataset.p; ui.q = ''; scrollTo(0, 0); return render(); }, 'fade'); });
 
 $('hdrOut').addEventListener('click', () => cloud.act('signOut'));
-$('hdrIn').addEventListener('click', () => { S.settings.guest = false; save(); render(); });   // back to the sign-in screen; this device's cards are added to the account on sign-in
+$('hdrIn').addEventListener('click', () => { S.settings.guest = false; save(); render(); });   // back to the sign-in screen; you're asked before this device's cards are added
 const closeMenu = () => document.body.classList.remove('menuopen');
 $('menuBtn').addEventListener('click', () => document.body.classList.toggle('menuopen'));
 $('scrim').addEventListener('click', closeMenu);
