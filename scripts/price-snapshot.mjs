@@ -53,13 +53,16 @@ async function saveSet(dir, id, cat, g, cards) {
   return { key: `${dir}/${id}`, n };
 }
 // Shopping list: today's cheapest TCGplayer listing for every card of a set (the app's Shop tab filters these to cards you're missing).
-// data/shop/<dir>/<setId>.json = { line, set, c: { cardId: [productId, TCGplayer name, lowest USD, market USD] } }
+// data/shop/<dir>/<setId>.json = { line, set, c: { cardId: [productId, TCGplayer name, lowest USD, market USD, 'f' for a Lorcana cold foil] } }
 const LINE = { [CAT.en]: 'Pokemon', [CAT.ja]: 'Pokemon Japan', [CAT.lc]: 'Lorcana TCG', [CAT.op]: 'One Piece Card Game' };
 let shopped = 0;
-async function saveShop(dir, id, g, pairs) {   // pairs: [appCardId, productId]
+async function saveShop(dir, id, g, pairs) {   // pairs: [appCardId, productId, foil?]
   if (!g) return;
   const idx = await shopIndex(g).catch(() => new Map()), c = {};
-  for (const [cid, pid] of pairs) { const x = pid && idx.get(pid); if (x) c[cid] = [pid, x.name, x.low, x.mkt]; }
+  for (const [cid, pid, foil] of pairs) {
+    const x = pid && idx.get(pid), v = x && (foil ? x.foil : x.reg);
+    if (v) c[cid] = foil ? [pid, x.name, v.low, v.mkt, 'f'] : [pid, x.name, v.low, v.mkt];
+  }
   if (!Object.keys(c).length) return;
   await mkdir(`data/shop/${dir}`, { recursive: true });
   await writeFile(`data/shop/${dir}/${id}.json`, JSON.stringify({ updated: today, line: LINE[g.cat], set: g.abbr, c }));
@@ -127,7 +130,8 @@ for (const s of lcSets) {
   const list = (await getJSON(`https://api.lorcast.com/v0/sets/${s.id}/cards`).catch(() => null)) || [];
   const all = list.results || list, hi = all.filter(c => LC_HIGH.test(c.rarity || ''));
   const { g, tp } = await tcgList(CAT.lc, s.code, s.name);
-  await saveShop('lc', s.id, g, all.filter(c => !LC_HIGH.test(c.rarity || '')).map(c => [c.id, c.tcgplayer_id]));
+  // every card; regular cards also come as a cold foil (the app's "<id>_foil"), Epic/Enchanted/Iconic only as foils
+  await saveShop('lc', s.id, g, all.flatMap(c => LC_HIGH.test(c.rarity || '') ? [[c.id, c.tcgplayer_id]] : [[c.id, c.tcgplayer_id], [c.id + '_foil', c.tcgplayer_id, true]]));
   if (!hi.length) continue;
   const cards = hi.map(c => ({ id: c.id, n: c.collector_number, name: c.name + (c.version ? ' – ' + c.version : ''), r: c.rarity.replace(/_/g, ' '),
     p: c.tcgplayer_id || undefined, t: (c.tcgplayer_id && tp.get(c.tcgplayer_id)) || r2(+(c.prices?.usd_foil || c.prices?.usd || 0)) }));
@@ -141,7 +145,7 @@ for (const s of opSets) {
   const seen = new Set(), hi = list.filter(c => opHigh(c) && !seen.has(c.card_image_id) && seen.add(c.card_image_id));
   const { g, pid, tp } = await tcgList(CAT.op, s.set_id, s.set_name, true);
   const seen2 = new Set();
-  await saveShop('op', s.set_id, g, list.filter(c => !opHigh(c) && c.card_image_id && !seen2.has(c.card_image_id) && seen2.add(c.card_image_id)).map(c => [c.card_image_id, pid.get((c.card_name || '').toLowerCase())]));
+  await saveShop('op', s.set_id, g, list.filter(c => c.card_image_id && !seen2.has(c.card_image_id) && seen2.add(c.card_image_id)).map(c => [c.card_image_id, pid.get((c.card_name || '').toLowerCase())]));
   if (!hi.length) continue;
   const cards = hi.map(c => { const prod = pid.get((c.card_name || '').toLowerCase());
     return { id: c.card_image_id, n: c.card_set_id, name: c.card_name, r: c.rarity, p: prod, t: (prod && tp.get(prod)) || r2(+(c.market_price || 0)) }; });

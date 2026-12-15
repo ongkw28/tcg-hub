@@ -59,18 +59,20 @@ export function priceIndex(results) {
 
 export const todaysPrices = async g => priceIndex(await groupFile(g, 'prices'));
 
-// Shopping list: productId -> { name, low, mkt } for every single card in a group (USD).
-// "low" is the cheapest listing of the plain printing (never reverse holo); Lorcana prefers the non-foil printing.
+// Shopping list: productId -> { name, reg: {low, mkt}, foil: {low, mkt} } for every single card in a group (USD).
+// reg = the plain printing (Normal, else Holofoil for foil-only cards; never reverse holo); foil = Lorcana's Cold Foil.
 export async function shopIndex(g) {
   const [products, prices] = await Promise.all([groupFile(g, 'products'), groupFile(g, 'prices')]);
-  const rank = t => /reverse/i.test(t) ? 9 : /^normal$/i.test(t) ? 0 : /^holofoil$/i.test(t) ? 1 : 2;
-  const best = new Map();
+  const rank = t => /reverse/i.test(t) ? 9 : /^normal$/i.test(t) ? 0 : /^holofoil$/i.test(t) ? 1 : /cold foil/i.test(t) ? 8 : 2;
+  const r2 = v => Math.round(v * 100) / 100, pr = x => ({ low: r2(x.lowPrice || x.marketPrice), mkt: r2(x.marketPrice || x.lowPrice) });
+  const reg = new Map(), foil = new Map();
   for (const x of prices) {
     if (!x.lowPrice && !x.marketPrice) continue;
-    const r = rank(x.subTypeName), b = best.get(x.productId);
-    if (r < 9 && (!b || r < b.r)) best.set(x.productId, { r, low: x.lowPrice || x.marketPrice, mkt: x.marketPrice || x.lowPrice });
+    const r = rank(x.subTypeName);
+    if (r === 8) foil.set(x.productId, pr(x));
+    else if (r < 9) { const b = reg.get(x.productId); if (!b || r < b.r) reg.set(x.productId, { r, ...pr(x) }); }
   }
   const out = new Map();
-  for (const p of products) { const b = best.get(p.productId); if (b) out.set(p.productId, { name: p.name, low: Math.round(b.low * 100) / 100, mkt: Math.round(b.mkt * 100) / 100 }); }
+  for (const p of products) { const a = reg.get(p.productId), f = foil.get(p.productId); if (a || f) out.set(p.productId, { name: p.name, reg: a || f, foil: f }); }
   return out;
 }

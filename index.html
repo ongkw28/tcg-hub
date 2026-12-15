@@ -748,6 +748,7 @@ html[data-device=tablet] body.bmode .phead{margin:4px 0 8px}html[data-device=tab
 html[data-device=tablet] body.bmode .ptitle h2{font-size:28px}
 /* card details: solid panel so the grid doesn't show through */
 html[data-device=tablet] .sheet .in{background:var(--page)!important}
+html[data-device=tablet] .sheet{z-index:40}html[data-device=tablet] .sheet .in{width:min(760px,calc(100% - 32px));box-sizing:border-box}html[data-device=tablet] .sheet .in *{min-width:0}
 
 /* ======================= DESKTOP ======================= */
 /* the shared base above is the desktop layout; add desktop-only tweaks here */
@@ -861,7 +862,9 @@ button:active:not(:disabled){scale:.96;transition-duration:.08s}
 .shrow.gone{opacity:0;transform:translateX(16px)}
 .shrow img,.shimg{flex:none;width:44px;height:61px;border-radius:4px;object-fit:cover;background:var(--sleeve)}
 .shrow.sm img,.shrow.sm .shimg{width:34px;height:47px}
-.shtxt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.shopen{flex:none;min-height:0;padding:0;border:0;background:none;border-radius:4px;line-height:0}
+.shtxt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;cursor:pointer}
+@media(hover:hover){.shtxt:hover b{text-decoration:underline}}
 .shtxt b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .shtxt small{color:var(--mut);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .shtxt .shnote{white-space:normal}
@@ -870,8 +873,9 @@ button:active:not(:disabled){scale:.96;transition-duration:.08s}
 .shpr b{font-size:15px;font-variant-numeric:tabular-nums}.shpr small{color:var(--mut);font-size:11.5px}
 .shadd{flex:none;min-width:84px;min-height:38px}
 .shx{flex:none;min-height:36px;width:36px;padding:0;border-radius:999px}
-.shfab{position:sticky;bottom:16px;display:block;margin:16px auto 0;padding:0 22px;min-height:48px;border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
-html[data-device=phone] .shfab{bottom:calc(84px + env(safe-area-inset-bottom))}
+#shopRoot{padding-bottom:84px}
+.shfab{position:fixed;z-index:30;right:28px;bottom:calc(24px + env(safe-area-inset-bottom));padding:0 22px;min-height:50px;border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+html[data-device=phone] .shfab{right:auto;left:50%;transform:translateX(-50%);white-space:nowrap;bottom:calc(78px + env(safe-area-inset-bottom))}
 .shgrp{margin:18px 0 0;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--pocket)}
 .shgrp h3{font-size:19px;margin:0 0 8px}.shgrp h3 small{font-size:13px;font-weight:500;color:var(--mut);margin-left:6px}
 .shgrp .shrow{background:var(--page)}
@@ -879,6 +883,20 @@ html[data-device=phone] .shfab{bottom:calc(84px + env(safe-area-inset-bottom))}
 a.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;font-weight:600;text-decoration:none}
 a.btn.pri{background:var(--ink);color:var(--page)}
 .linkbtn{min-height:0;padding:0;border:0;background:none;text-decoration:underline;color:inherit;font:inherit}
+#shopRoot .backlink{display:block;margin:0 0 2px}.shtabs{display:flex;width:max-content}
+.shlead{margin:0 0 14px}.shh{font-size:26px;margin:4px 0 2px}
+.shchev{flex:none;align-self:center;margin:0 16px 0 4px;font-size:28px;color:var(--mut)}
+.srow2 .smeta.shin{color:var(--acc);font-weight:600}
+.shfan{position:relative;display:block;width:100%;height:96px}
+.shfan img{position:absolute;top:50%;left:50%;width:56px;aspect-ratio:63/88;border-radius:5px;object-fit:cover;box-shadow:0 4px 12px #0008;transform:translate(-50%,-50%)}
+.shfan img:nth-child(2){transform:translate(-110%,-46%) rotate(-12deg)}.shfan img:nth-child(3){transform:translate(10%,-46%) rotate(12deg)}.shfan img:first-child{z-index:1}
+.shsethead{display:flex;align-items:center;gap:16px;margin:6px 0 14px}.shsethead .slogo{width:150px;height:64px}.shsethead .sico{width:56px;height:56px;flex:none}
+.kchip .shn{margin-left:4px;opacity:.6;font-weight:600}
+.shsort{display:inline-flex;gap:8px;margin-left:auto}
+html[data-device=phone] .shsort{margin-left:0}
+html[data-device=phone] .shsethead .slogo{width:110px;height:48px}
+.shfoil{display:inline-block;padding:0 6px;border-radius:999px;font-size:11px;font-weight:700;color:#173a4d;background:linear-gradient(120deg,#bfe6f7,#e7d6fb,#c9f2e1)}
+.shlinkrows{display:flex;flex-direction:column;gap:10px}.shlinkrow{display:flex;flex-direction:column;align-items:flex-start;gap:4px}.shlinkrow small{color:var(--mut);font-size:13px}
 html[data-device=phone] .shrow{gap:10px;padding:8px}
 html[data-device=phone] .shadd{min-width:64px}
 html[data-device=phone] .side nav button svg{padding:4px 12px}
@@ -912,6 +930,6 @@ html[data-device=phone] .side nav button svg{padding:4px 12px}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=34"></script>
-<script src="app.js?v=119"></script>
-<script src="shop.js?v=3"></script>
+<script src="app.js?v=124"></script>
+<script src="shop.js?v=10"></script>
 </body></html>

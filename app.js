@@ -866,10 +866,16 @@ function priceChart(el, pts, firstDay) {
   const reset = () => { dot.style.opacity = 0; tip.style.opacity = 0; now.textContent = sgd(last); setChg(last, first); };
   el.onpointermove = move; el.onpointerdown = move; el.onpointerleave = reset; el.onpointerup = e => { if (e.pointerType !== 'mouse') reset(); };
 }
+// the card's picture on the page underneath (a grid tile, or a row in the Shop), for the popup's fly-in and fly-back
+const cardImgOnPage = (skey, cid) => { const k = CSS.escape(skey), c = CSS.escape(String(cid));
+  return document.querySelector(`#view .c[data-sk="${k}"][data-card="${c}"] .im img, #view .shrow[data-sk="${k}"][data-card="${c}"] img`); };
 function openCard(skey, cid) {
   const set = S.tracked.find(s => sk(s) === skey); const c = (cardsCache[skey] || []).find(x => String(x.id) === String(cid));
   if (!set || !c) return;
   let src = c.img || c.imgL || imgFallback(set, c);   // start with the picture already on screen; swap in the large one once it loads
+  // opened from the Shop: a button for the shopping cart, with today's price
+  const shopBtn = () => { const i = ui.page === 'shop' && window.tcgShop && window.tcgShop.cartInfo(ck(set, c)); if (!i) return '';
+    return `<button data-cart class="${i.inCart ? '' : 'pri'} shcartbtn" style="width:100%;margin-top:8px">${i.inCart ? 'In your cart ✓ · Remove' : `Add to cart · ${i.sgd}`}</button>`; };
   const draw = () => {
     const q = qty(set, c), w = S.want[ck(set, c)];
     const all = cardsCache[skey] || [], total = all.filter(x => x.v !== 'foil').length;
@@ -881,10 +887,10 @@ function openCard(skey, cid) {
       <dl class="facts">${facts.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
       <button data-col class="${q ? '' : 'pri'}" style="width:100%;margin-top:12px">${q ? 'In your collection. Remove it' : 'Add to your collection'}</button>
       <label>Copies owned</label><div class="qty"><button data-d="-1" aria-label="Remove one">−</button><b>${q}</b><button data-d="1" aria-label="Add one" class="pri">+</button></div>
-      <button data-wish style="width:100%">${w ? 'Remove from wishlist' : 'Add to wishlist'}</button>
+      <button data-wish style="width:100%">${w ? 'Remove from wishlist' : 'Add to wishlist'}</button>${shopBtn()}
       <button data-close style="width:100%;margin-top:8px">Done</button></div></div>`;
   };
-  const from = document.querySelector(`#view .c[data-sk="${CSS.escape(skey)}"][data-card="${CSS.escape(String(cid))}"] .im img`);
+  const from = cardImgOnPage(skey, cid);
   const show = () => {
     $('sheetIn').innerHTML = '<div id="dmain"></div><section id="pxp" class="pxp" hidden></section>';
     const priced = isHighEnd(set, c);
@@ -897,6 +903,8 @@ function openCard(skey, cid) {
   $('sheet')._card = [skey, String(cid)]; $('sheet')._dirty = false;
   $('sheetIn').onclick = e => {
     const t = e.target.closest('button'); if (!t) return;
+    if (t.hasAttribute('data-cart')) { window.tcgShop.toggleCart(ck(set, c)); if (ui._shopDirty) { $('sheet')._dirty = true; ui._shopDirty = false; } draw();
+      const nb = $('sheetIn').querySelector('[data-cart]'); if (nb) nb.animate([{ transform: 'scale(.94)' }, { transform: 'scale(1)' }], { duration: 280, easing: 'cubic-bezier(.34,1.56,.64,1)' }); return; }
     if (!t.hasAttribute('data-close') && !t.dataset.rng) $('sheet')._dirty = true;   // the grid underneath needs redrawing on close
     if (t.hasAttribute('data-col')) { const k = ck(set, c); if (S.own[k]) delete S.own[k]; else S.own[k] = 1; save(); draw(); return; }
     if (t.dataset.d) { const k = ck(set, c), n = Math.max(0, (S.own[k] || 0) + +t.dataset.d); if (n) S.own[k] = n; else delete S.own[k]; save(); draw(); }
@@ -943,7 +951,7 @@ function closeSheet() {
   const sh = $('sheet'); if (!sh.classList.contains('on') || sh.classList.contains('off')) return;
   if (ui._hero) ui._hero();   // tapped away while it was still opening: land the picture first, then close
   const [skey, cid] = sh._card || [], img = $('sheetIn').querySelector('.detail>img');
-  const tileImg = () => skey && document.querySelector(`#view .c[data-sk="${CSS.escape(skey)}"][data-card="${CSS.escape(cid)}"] .im img`);
+  const tileImg = () => skey && cardImgOnPage(skey, cid);
   const finish = () => { sh.classList.remove('on', 'off', 'vt'); if (sh._dirty) refreshAfterSheet(skey, cid); };
   if (calm()) { finish(); return; }
   // Closing animates the real page, not view-transition snapshots, so nothing gets swapped (or "refreshes") at the end:
@@ -1320,7 +1328,7 @@ $('file').addEventListener('change', async e => {
 
 /* ---------- online indicator + service worker ---------- */
 // what the Shop tab (shop.js) needs from the app
-window.TCGHub = { $, esc, sgd, toast, save, swap, fxRates, collected, loadCards, visible, qty, ck, isHighEnd, ui, get S() { return S; } };
+window.TCGHub = { $, esc, sgd, toast, save, swap, fxRates, collected, loadCards, visible, allCards: set => cardsCache[sk(set)] || [], sk, setIcon, openCard, qty, ck, isHighEnd, ui, get S() { return S; } };
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
