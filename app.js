@@ -232,18 +232,8 @@ const GAMES = {
     async cards(id, set) {
       if (set && set.lang === 'ja' && (set.jp || /^(OP|EB|PRB|ST)/.test(String(id)) || /^jp-/.test(String(id)))) {
         const j = await getJSON(`data/op-jp/${encodeURIComponent(id)}.json`).catch(() => null);
-        if (j && j.length) {
-          // English market prices where the same card exists in the English list (an estimate for the Japanese print)
-          const en = /^jp-/.test(String(id)) ? [] : await getJSON(set.kind === 'deck' ? `https://optcgapi.com/api/decks/${encodeURIComponent(id)}/` : `https://optcgapi.com/api/sets/${encodeURIComponent(id)}/`).catch(() => []);
-          const enList = opIds(Array.isArray(en) ? en : (en.results || [])), price = new Map(), enById = new Map();
-          enList.forEach(c => { price.set(c._id, +(c.market_price || c.inventory_price || 0)); enById.set(c._id, c); });
-          // OP.TCG names some versions differently (Pandaman Art as alt art, SP reprints as gold): give each unmatched Japanese
-          // version the English version of the same card number that nothing else took, so ticks, rarities and prices line up
-          const taken = new Set(j.map(x => x[0]).filter(id => price.has(id))), spare = new Map();
-          enList.forEach(c => { if (!taken.has(c._id) && c._id !== c.card_set_id) (spare.get(c.card_set_id) || spare.set(c.card_set_id, []).get(c.card_set_id)).push(c); });
-          return j.map(([cid, n, name, r, img, br], o) => { if (!price.has(cid) && cid !== n) { const e = (spare.get(n) || []).shift(); if (e) { cid = e._id; const t = opTag(e.card_name || ''); if (t) { r = t; name = name.replace(/\s*\([^)]*\)$/, '') + ` (${t === 'Pandaman' ? 'Pandaman Art' : t})`; } } }
-            return { id: cid, n, name, r, br, o, ov: 10, img, imgL: img, price: price.get(cid) || 0 }; });
-        }
+        // ids, rarities and English prices are matched nightly by scripts/op-jp.mjs, so the set opens without waiting on the English database
+        if (j && j.length) return j.map(([cid, n, name, r, img, br, usd], o) => ({ id: cid, n, name, r, br, o, ov: 11, img, imgL: img, price: usd || 0 }));
       }
       const url = set && set.kind === 'deck' ? `https://optcgapi.com/api/decks/${encodeURIComponent(id)}/` : `https://optcgapi.com/api/sets/${encodeURIComponent(id)}/`;
       const j = await getJSON(url);
@@ -288,7 +278,7 @@ function sharpenCards(set, c) {
 }
 async function loadCards(set, force) {
   const k = sk(set);
-  const stale = c => c && c.length && ((set.game === 'op' && c[0].ov !== (set.lang === 'ja' ? 10 : 6)) || (set.game === 'lc' && (c[0].v === undefined || c.some(x => /epic/i.test(x.r) && x.v === 'foil')))
+  const stale = c => c && c.length && ((set.game === 'op' && c[0].ov !== (set.lang === 'ja' ? 11 : 6)) || (set.game === 'lc' && (c[0].v === undefined || c.some(x => /epic/i.test(x.r) && x.v === 'foil')))
     || (set.game === 'pk' && set.lang === 'ja' && !c.some(x => x.img)));   // saved before the Japanese picture fallback   // saved before cold foils existed
   if (stale(cardsCache[k])) delete cardsCache[k];
   if (!force && cardsCache[k]) return cardsCache[k];
@@ -1124,6 +1114,7 @@ const cloud = (() => {
     signedIn() { return !!user; },
     who() { return user ? (user.displayName || user.email || '') : ''; },
     needsLogin() { return on && ready && !user && !S.settings.guest; },
+    guest() { return on && ready && !user && !!S.settings.guest; },
     waiting() { return on && !ready; },
     loginScreen() {
       return `<section class="welcome">
@@ -1288,6 +1279,7 @@ function render() {
   document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-current', b.dataset.p === ui.page || ((ui.page === 'game' || ui.page === 'set') && b.dataset.p === 'games')));
   document.body.classList.toggle('hubmode', ui.page === 'games');
   const ob = $('hdrOut'); if (ob) { ob.hidden = !cloud.signedIn(); const ls = ob.querySelector('span'); if (ls) ls.textContent = cloud.who() ? 'Log out (' + cloud.who() + ')' : 'Log out'; }
+  const ib = $('hdrIn'); if (ib) ib.hidden = cloud.signedIn() || !cloud.guest();   // guest mode: say plainly that nothing is synced
   const gate = cloud.needsLogin() || cloud.waiting();
   document.body.classList.toggle('loginmode', gate);
   if (gate) { $('view').innerHTML = cloud.waiting() ? '<p class="hint" style="text-align:center;margin-top:30vh">Loading…</p>' : cloud.loginScreen(); startArc(); return; }
@@ -1316,6 +1308,7 @@ const goPage = (page, extra) => { const dir = dirTo(page); swap(() => { if (extr
 $('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; closeMenu(); if (b.dataset.p === ui.page && !ui.q) return; swap(() => { ui.page = b.dataset.p; ui.q = ''; scrollTo(0, 0); return render(); }, 'fade'); });
 
 $('hdrOut').addEventListener('click', () => cloud.act('signOut'));
+$('hdrIn').addEventListener('click', () => { S.settings.guest = false; save(); render(); });   // back to the sign-in screen; this device's cards are added to the account on sign-in
 const closeMenu = () => document.body.classList.remove('menuopen');
 $('menuBtn').addEventListener('click', () => document.body.classList.toggle('menuopen'));
 $('scrim').addEventListener('click', closeMenu);

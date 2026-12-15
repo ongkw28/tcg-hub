@@ -30,6 +30,34 @@ const variant = (x, r) => {
   return 'Alt art';
 };
 
+
+// matching each Japanese version to its English twin (same rules the app used to apply when a set opened), so the app
+// needs no live call to the English card database: [id, number, name, rarity, picture, base rarity, English USD price]
+const opIds = list => {
+  const g = new Map();
+  (list || []).forEach(c => { const k = c.card_image_id || c.card_set_id; if (!k) return; if (!g.has(k)) g.set(k, []); g.get(k).push(c); });
+  const out = [], used = new Set();
+  g.forEach((arr, k) => {
+    arr.sort((a, b) => (a.card_name || '').length - (b.card_name || '').length || (a.card_name || '').localeCompare(b.card_name || ''));
+    arr.forEach((c, i) => { const id = i ? k + '_' + (c.card_name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) : k;
+      if (used.has(id)) return; used.add(id); out.push(Object.assign({}, c, { _id: id })); });
+  });
+  return out;
+};
+const opTag = nm => /\(manga\)/i.test(nm) ? 'Manga' : /super-alt art/i.test(nm) ? 'Super alt art' : /\(gold\)/i.test(nm) ? 'Gold' : /\(spr?\)/i.test(nm) ? 'SP' : /\(tr\)/i.test(nm) ? 'TR' : /\(pirate foil\)/i.test(nm) ? 'Pirate foil' : /\(pandaman art\)/i.test(nm) ? 'Pandaman' : '';
+async function englishTwins(s, cards) {
+  if (/^jp-/.test(s.id)) return cards.map(c => c.concat(0));
+  const txt = await get(`https://optcgapi.com/api/${s.kind === 'deck' ? 'decks' : 'sets'}/${encodeURIComponent(s.id)}/`);
+  let en = []; try { const j = JSON.parse(txt || '[]'); en = opIds(Array.isArray(j) ? j : (j.results || [])); } catch {}
+  const price = new Map(en.map(c => [c._id, Math.round(+(c.market_price || c.inventory_price || 0) * 100) / 100]));
+  const taken = new Set(cards.map(c => c[0]).filter(id => price.has(id))), spare = new Map();
+  en.forEach(c => { if (!taken.has(c._id) && c._id !== c.card_set_id) (spare.get(c.card_set_id) || spare.set(c.card_set_id, []).get(c.card_set_id)).push(c); });
+  return cards.map(([id, n, name, r, img, br]) => {
+    if (!price.has(id) && id !== n) { const e = (spare.get(n) || []).shift(); if (e) { id = e._id; const t = opTag(e.card_name || ''); if (t) { r = t; name = name.replace(/\s*\([^)]*\)$/, '') + ` (${t === 'Pandaman' ? 'Pandaman Art' : t})`; } } }
+    return [id, n, name, r, img, br, price.get(id) || 0];
+  });
+}
+
 const index = await get('https://optcg.app/jp/series/');
 const sets = [];
 let group = '';
@@ -72,7 +100,7 @@ for (const s of sets) {
     if (!picSeen.has(img)) { picSeen.add(img); (pics[num] = pics[num] || []).push([x, img]); }
   }
   s.total = cards.length; cardsTotal += cards.length;
-  if (cards.length) writeFileSync(new URL(`../data/op-jp/${s.id}.json`, import.meta.url), JSON.stringify(cards));
+  if (cards.length) writeFileSync(new URL(`../data/op-jp/${s.id}.json`, import.meta.url), JSON.stringify(await englishTwins(s, cards)));
   await new Promise(r => setTimeout(r, 250));
 }
 writeFileSync(new URL('../data/op-jp/sets.json', import.meta.url), JSON.stringify(sets.filter(s => s.total).map(({ page, ...s }) => s)));

@@ -72,7 +72,7 @@ body{padding-bottom:env(safe-area-inset-bottom)}
 @media(hover:hover){.side button:hover{background:var(--sleeve);color:var(--ink)}}
 .side nav button[aria-current=true]{background:var(--ink);color:var(--page)}
 .sfoot{margin-top:auto;display:flex;flex-direction:column;gap:4px;border-top:1px solid var(--line);padding-top:8px}
-.sout{color:#d6453b!important}
+.sout{color:#d6453b!important}.sin{color:#e0a43a!important}
 .menubtn{display:none;min-height:40px;width:44px;padding:0;align-items:center;justify-content:center;border-radius:10px}
 .menubtn svg{width:22px;height:22px}
 .scrim{display:none}
@@ -921,6 +921,7 @@ html[data-device=phone] .side nav button svg{padding:4px 12px}
     <button data-p="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span>Settings</span></button>
   </nav>
   <div class="sfoot">
+    <button id="hdrIn" class="sin" hidden title="Your cards are only saved in this browser until you sign in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg><span>Not synced: sign in</span></button>
     <button id="hdrOut" class="sout" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l-5-5 5-5"/><path d="M5 12h11"/></svg><span>Log out</span></button>
     <button id="collapse" class="scol" title="Collapse menu" aria-label="Collapse menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/><path d="m15 10-2 2 2 2"/></svg><span>Collapse</span></button>
   </div>
@@ -935,6 +936,6 @@ html[data-device=phone] .side nav button svg{padding:4px 12px}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=34"></script>
-<script src="app.js?v=144"></script>
+<script src="app.js?v=146"></script>
 <script src="shop.js?v=10"></script>
 </body></html>
