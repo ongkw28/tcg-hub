@@ -18,7 +18,7 @@ const opCmp = set => { const own = String(set.id).split('-').slice(0, 2).join(''
   const k = c => { const [p, num] = String(c.n).toUpperCase().split('-'); const base = String(c.id) === String(c.n);
     return [p === own ? 0 : 1, p === own ? '' : p, parseInt(num, 10) || 0, base ? 0 : 1 + Math.max(0, (typeof OP_RAR !== 'undefined' ? OP_RAR.indexOf(c.r) : 0)), String(c.id)]; };
   return (a, b) => { const x = k(a), y = k(b); for (let i = 0; i < x.length; i++) { if (x[i] < y[i]) return -1; if (x[i] > y[i]) return 1; } return 0; }; };
-const cardOrder = set => set && set.game === 'op' ? opCmp(set) : byNum;
+const cardOrder = set => set && set.game === 'op' ? (set.lang === 'ja' ? (a, b) => (a.o ?? 1e9) - (b.o ?? 1e9) || opCmp(set)(a, b) : opCmp(set)) : byNum;   // Japanese One Piece: OP.TCG's own order
 const toast = msg => { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2200); };
 const W = ms => new Promise(r => setTimeout(r, ms));
 
@@ -126,7 +126,7 @@ function setKind(gk, s) {
     if (/^(PMCG|neo|E|ADV|PCG|L)\d/i.test(id) && n >= 40) return 'main';
     return 'other';
   }
-  if (gk === 'op') return /Starter/i.test(s.group || '') ? 'other' : 'main';
+  if (gk === 'op') return /^(Booster packs|Extra boosters|Premium boosters)$/.test(s.group || '') || (!s.jp && !/Starter/i.test(s.group || '')) ? 'main' : 'other';
   return /Main/i.test(s.group || '') ? 'main' : 'other';
 }
 const jpEnglish = s => { const id = String(s.id).toUpperCase(); if (/^CS/.test(id)) return ''; return JPEN_ID[id] || JPEN_NAME[s.name] || ''; };
@@ -218,7 +218,9 @@ const GAMES = {
   },
   op: {
     name: 'One Piece', color: 'var(--op)', langs: ['en', 'ja'],
-    async sets() {
+    async sets(lang) {
+      // Japanese: OP.TCG's Japanese set list (used with permission), built nightly by scripts/op-jp.mjs
+      if (lang === 'ja') { const j = await getJSON('data/op-jp/sets.json').catch(() => null); if (j && j.length) return j.map(s => Object.assign({ jp: 1 }, s)); }
       const [sets, decks] = await Promise.all([getJSON('https://optcgapi.com/api/allSets/'), getJSON('https://optcgapi.com/api/allDecks/').catch(() => [])]);
       const grp = c => /^OP/i.test(c) ? 'Booster packs' : /^EB/i.test(c) ? 'Extra boosters' : /^PRB/i.test(c) ? 'Premium boosters' : 'Other';
       const a = (sets || []).map(s => ({ id: s.set_id, name: s.set_name, code: String(s.set_id).replace(/^OP(\d+)-EB\d+$/i, 'OP-$1'), kind: 'set', group: grp(s.set_id) })).filter(s => s.id);
@@ -228,6 +230,21 @@ const GAMES = {
       return a.concat(b).sort((x, y) => order[x.group] - order[y.group] || desc(x, y));
     },
     async cards(id, set) {
+      if (set && set.lang === 'ja' && (set.jp || /^(OP|EB|PRB|ST)/.test(String(id)) || /^jp-/.test(String(id)))) {
+        const j = await getJSON(`data/op-jp/${encodeURIComponent(id)}.json`).catch(() => null);
+        if (j && j.length) {
+          // English market prices where the same card exists in the English list (an estimate for the Japanese print)
+          const en = /^jp-/.test(String(id)) ? [] : await getJSON(set.kind === 'deck' ? `https://optcgapi.com/api/decks/${encodeURIComponent(id)}/` : `https://optcgapi.com/api/sets/${encodeURIComponent(id)}/`).catch(() => []);
+          const enList = opIds(Array.isArray(en) ? en : (en.results || [])), price = new Map(), enById = new Map();
+          enList.forEach(c => { price.set(c._id, +(c.market_price || c.inventory_price || 0)); enById.set(c._id, c); });
+          // OP.TCG names some versions differently (Pandaman Art as alt art, SP reprints as gold): give each unmatched Japanese
+          // version the English version of the same card number that nothing else took, so ticks, rarities and prices line up
+          const taken = new Set(j.map(x => x[0]).filter(id => price.has(id))), spare = new Map();
+          enList.forEach(c => { if (!taken.has(c._id) && c._id !== c.card_set_id) (spare.get(c.card_set_id) || spare.set(c.card_set_id, []).get(c.card_set_id)).push(c); });
+          return j.map(([cid, n, name, r, img, br], o) => { if (!price.has(cid) && cid !== n) { const e = (spare.get(n) || []).shift(); if (e) { cid = e._id; const t = opTag(e.card_name || ''); if (t) { r = t; name = name.replace(/\s*\([^)]*\)$/, '') + ` (${t === 'Pandaman' ? 'Pandaman Art' : t})`; } } }
+            return { id: cid, n, name, r, br, o, ov: 10, img, imgL: img, price: price.get(cid) || 0 }; });
+        }
+      }
       const url = set && set.kind === 'deck' ? `https://optcgapi.com/api/decks/${encodeURIComponent(id)}/` : `https://optcgapi.com/api/sets/${encodeURIComponent(id)}/`;
       const j = await getJSON(url);
       const jpPics = set && set.lang === 'ja' ? await opJpImages() : null, used = new Set();
@@ -243,7 +260,7 @@ const GAMES = {
 };
 const LANGNOTE = {
   lc: 'Japanese Lorcana cards use the same set numbers as English, so these lists cover your Japanese prints. Your Japanese collection is tracked separately.',
-  op: 'Japanese One Piece cards use the same card numbers (e.g. OP01-001), so these lists cover your Japanese prints. Your Japanese collection is tracked separately. Japan-only sets appear once the database adds them.'
+  op: 'Japanese sets, cards and pictures from OP.TCG. Your Japanese collection is tracked separately from your English one.'
 };
 
 /* ---------- state ---------- */
@@ -271,7 +288,7 @@ function sharpenCards(set, c) {
 }
 async function loadCards(set, force) {
   const k = sk(set);
-  const stale = c => c && c.length && ((set.game === 'op' && c[0].ov !== 6) || (set.game === 'lc' && (c[0].v === undefined || c.some(x => /epic/i.test(x.r) && x.v === 'foil')))
+  const stale = c => c && c.length && ((set.game === 'op' && c[0].ov !== (set.lang === 'ja' ? 10 : 6)) || (set.game === 'lc' && (c[0].v === undefined || c.some(x => /epic/i.test(x.r) && x.v === 'foil')))
     || (set.game === 'pk' && set.lang === 'ja' && !c.some(x => x.img)));   // saved before the Japanese picture fallback   // saved before cold foils existed
   if (stale(cardsCache[k])) delete cardsCache[k];
   if (!force && cardsCache[k]) return cardsCache[k];
@@ -385,11 +402,20 @@ function packSVG(fill, fill2, label, extra) {
 const SERIES_ART = {
   'op:Booster packs': () => packSVG('#e0313f', '#8e0f1c', 'OP'),
   'op:Extra boosters': () => packSVG('#2bb3bf', '#145d73', 'EB', '<path d="M74 8 l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#bff3f6"/>'),
-  'op:Premium boosters': () => packSVG('#f3c766', '#9a6a1e', 'PRB', '<path d="M71 6 l2.4 6 6 2.4-6 2.4-2.4 6-2.4-6-6-2.4 6-2.4z" fill="#fff4cf"/><circle cx="20" cy="12" r="1.6" fill="#fff4cf"/>')
+  'op:Premium boosters': () => packSVG('#f3c766', '#9a6a1e', 'PRB', '<path d="M71 6 l2.4 6 6 2.4-6 2.4-2.4 6-2.4-6-6-2.4 6-2.4z" fill="#fff4cf"/><circle cx="20" cy="12" r="1.6" fill="#fff4cf"/>'),
+  'op:Starter decks': () => packSVG('#4caf6a', '#1d5e34', 'ST'),
+  'op:Best Selection': () => packSVG('#9b6ee0', '#4b2a86', 'BEST'),
+  'op:Premium Card Collection': () => packSVG('#c9d2dc', '#66717e', 'PCC'),
+  'op:Anniversary Set': () => packSVG('#ff8a5c', '#a3381a', 'ANV'),
+  'op:Special Set': () => packSVG('#5aa0e6', '#1f4f8a', 'SET'),
+  'op:Promo': () => packSVG('#e8608f', '#8a1d47', 'P'),
+  'op:Championship': () => packSVG('#ffd24d', '#b27b00', 'CS'),
+  'op:Pack': () => packSVG('#7fd3c8', '#2a7a70', 'PACK'),
+  'op:Chinese Promo': () => packSVG('#e84a4a', '#7d1212', 'CN')
 };
 // One Piece special versions: the database puts them in the card name, not the rarity
-const OP_RAR = ['L', 'C', 'UC', 'R', 'SR', 'SEC', 'TR', 'PR', 'Alt art', 'SP', 'Manga', 'Gold', 'Super alt art', 'Pirate foil', 'Pandaman'];
-const OP_SPECIAL = OP_RAR.slice(8);
+const OP_RAR = ['L', 'C', 'UC', 'R', 'SR', 'SEC', 'TR', 'PR', 'Alt art', 'SP', 'Manga', 'Gold', 'Super alt art', 'Pirate foil', 'Pandaman', 'Promo', 'DON!!'];
+const OP_SPECIAL = OP_RAR.slice(8, 16);   // special versions (DON!! cards are not high-end)
 // One Piece: optcgapi gives some special versions (Manga, SP, Gold, TR...) the same image id as the normal card.
 // Keep them all: in each group the shortest name keeps the id, the others get id + '_' + a slug of their name.
 // Keep this rule identical in app.js and scripts/price-snapshot.mjs so prices line up.
@@ -465,7 +491,8 @@ function thumbIcon(s) {
 function otherIcon(gk, s) {
   if (safeUrl(s.logo)) return `<span class="slogo"><img src="${esc(s.logo)}" alt="" loading="lazy" decoding="async" onerror="this.parentNode.outerHTML='<span class=&quot;sico txt g-${gk}b&quot;>${esc(String(s.code || '').slice(0, 5))}</span>'"></span>`;
   if (safeUrl(s.icon)) return `<span class="sico"><img src="${esc(s.icon)}" alt="" onerror="this.parentNode.innerHTML='${esc(String(s.code || '').slice(0, 5))}'"></span>`;
-  return `<span class="sico txt g-${gk}b">${esc(String(s.code || '?').replace(/^set_.*/, '?').slice(0, 5))}</span>`;
+  const initials = String(s.name || '?').replace(/[^A-Za-z0-9 ]/g, '').split(/\s+/).filter(Boolean).map(w => /^\d/.test(w) ? w : w[0]).join('').slice(0, 4).toUpperCase();
+  return `<span class="sico txt g-${gk}b">${esc(String(s.code || (gk === 'op' ? initials : '?')).replace(/^set_.*/, '?').slice(0, 5))}</span>`;
 }
 // Original night-scene banner (no characters): moonlit sky, hills, tower, mist and floating ghost-lights
 function sceneSVG() {
